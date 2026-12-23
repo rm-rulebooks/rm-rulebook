@@ -26,6 +26,7 @@
   <nav class="tabs" aria-label="編集する内容">
     <button data-tab="news" aria-pressed="true">お知らせ</button>
     <button data-tab="pages" aria-pressed="false">ルールの章</button>
+    <button data-tab="tw" aria-pressed="false">シマトリ</button>
     <button data-tab="top" aria-pressed="false">トップの文章</button>
     <button data-tab="backup" aria-pressed="false">バックアップ</button>
   </nav>
@@ -81,12 +82,27 @@
     </div>
   </section>
 
+  <section id="tab-tw" class="panel" hidden>
+    <h1>シマトリの開催回</h1>
+    <p class="help">ギャングルールの「シマトリ」に出る、開催回ごとのルールです。時刻は日本時間です。終わった回は、サイトでは自動で「終わった回」に移ります。書いた内容は自動で下書きに保存され、「公開する」を押すまでサイトには出ません。</p>
+    <p class="err" id="tw-old" hidden>サーバー(Cloudflare)が前の版のため、ここの内容はまだ保存できません。新しい版をデプロイすると使えるようになります。</p>
+    <div class="row-actions tw-top"><button class="btn" id="tw-add" type="button">開催回を1つ足す</button></div>
+    <div id="tw-list"></div>
+    <p class="pstate" id="tw-state"></p>
+    <fieldset class="autoup"><legend>トップの「最近の更新」(公開すると自動で載ります)</legend>
+      <label class="chk"><input type="checkbox" id="tw-post" checked> 公開したら「最近の更新」に載せる(誤字の直しなど、載せたくないときは外す)</label>
+      <label for="tw-note">更新の一言(空なら「シマトリの開催回ごとのルールを更新しました」と入ります)</label><input id="tw-note" type="text" placeholder="例: 12月28日のシマトリのルールを追加">
+    </fieldset>
+    <div class="row-actions"><button class="btn primary" id="tw-publish" type="button">公開する</button><button class="btn ghost" id="tw-discard" type="button">下書きを捨てて、公開中の内容に戻す</button></div>
+  </section>
+
   <section id="tab-top" class="panel" hidden>
     <h1>トップページの文章</h1>
     <label for="t-h1">いちばん大きい見出し</label><input id="t-h1" type="text">
     <label for="t-lead">見出しの下の説明</label><textarea id="t-lead" rows="5"></textarea>
     <label for="t-must">目立たせるリンクの文</label><input id="t-must" type="text">
     <label for="t-href">目立たせるリンクの行き先</label><select id="t-href"></select>
+    <label for="t-dc">Discordの招待リンク(空にすると、サイトに出ません)</label><input id="t-dc" type="url" placeholder="https://discord.gg/...">
     <div class="row-actions"><button class="btn primary" id="top-save" type="button">保存して公開する</button></div>
   </section>
 
