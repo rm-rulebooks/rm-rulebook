@@ -121,3 +121,10 @@ h1{font-size:2rem;font-weight:700}h2{font-weight:700}
 .sort-list{list-style:none;margin:0 0 1rem;padding:0}.sort-list li{display:flex;align-items:center;gap:.5rem;padding:.5rem 0;border-bottom:1px solid var(--rule)}.sort-list span{flex:1;min-width:0}.sort-list .btn{padding:0 1rem;background:#fff}
 
 .en-box{margin-top:12px;padding-left:12px;border-left:3px solid #c9ced8}.en-out{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.en-ng{color:#b3261e}.en-ops{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.en-box [hidden]{display:none}
+
+/* シマトリの開催回 */
+.tw-top{margin-top:0}.tw-ev h2{margin:0 0 .5rem}.tw-ev.over{border-top-color:var(--rule)}.tw-ev.over h2{color:var(--soft)}
+.tw-when{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:.5rem 1rem;max-width:36rem}.tw-when label,.tw-item label{margin:.75rem 0 .25rem;font-size:.85rem}
+input[type=time]{width:100%;min-height:44px;padding:.5rem 1rem;border:1px solid var(--soft);background:#fff;font:inherit;color:var(--ink)}
+.tw-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem 1rem;align-items:start;padding:.5rem 0 1rem;border-bottom:1px solid var(--rule)}.tw-item .r-ops{margin-top:2.5rem}
+@media(max-width:760px){.tw-when{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:none}.tw-when>:first-child{grid-column:1/-1}.tw-item{grid-template-columns:minmax(0,1fr)}.tw-item .r-ops{margin-top:0;flex-direction:row}.tw-when input{padding-inline:.5rem}}

@@ -34,9 +34,9 @@ function Hist(get,set){var s=[],i=-1,t=null,h={
   undo:function(){h.commit();if(i>0){i--;set(JSON.parse(s[i]));stepUi();return true;}return false;},
   redo:function(){h.commit();if(i<s.length-1){i++;set(JSON.parse(s[i]));stepUi();return true;}return false;},
   info:function(){return {u:i>0,r:i<s.length-1,n:i+1,m:s.length};}};return h;}
-var histNews,histPage,histTop;
+var histNews,histPage,histTop,histTw;
 function curTab(){var b=document.querySelector(".tabs button[aria-pressed=true]");return b?b.dataset.tab:"news";}
-function activeHist(){var t=curTab();return t==="news"?histNews:t==="top"?histTop:(t==="pages"&&cur)?histPage:null;}
+function activeHist(){var t=curTab();return t==="news"?histNews:t==="top"?histTop:t==="tw"?histTw:(t==="pages"&&cur)?histPage:null;}
 function stepUi(){var h=activeHist(),bar=$("stepbar");bar.hidden=!h;if(!h)return;var c=h.info();$("st-undo").disabled=!c.u;$("st-redo").disabled=!c.r;$("st-count").textContent="手順 "+c.n+" / "+c.m;}
 $("st-undo").addEventListener("click",function(){var h=activeHist();if(h&&h.undo())say("1つ戻しました。");});
 $("st-redo").addEventListener("click",function(){var h=activeHist();if(h&&h.redo())say("1つ進めました。");});
@@ -45,7 +45,7 @@ document.addEventListener("keydown",function(e){if(!cf.hidden||!(e.ctrlKey||e.me
   var redo=k==="y"||e.shiftKey;if(redo?h.redo():h.undo())say(redo?"1つ進めました。":"1つ戻しました。");});
 
 /* ---------- パンくずリスト ---------- */
-var TAB_LABEL={news:"お知らせ",pages:"ルールの章",top:"トップの文章",backup:"バックアップ"};
+var TAB_LABEL={news:"お知らせ",pages:"ルールの章",tw:"シマトリ",top:"トップの文章",backup:"バックアップ"};
 function crumbItems(){var items=[{t:"トップ",href:"index.html"}];
   if(!RMStore.isAdmin()){items.push({t:"管理者ログイン"});return items;}
   var tab=curTab(),over=!cf.hidden,inPage=tab==="pages"&&cur;
@@ -67,7 +67,7 @@ function show(){var a=RMStore.isAdmin();if(!a)$("published").hidden=true;$("logi
 $("login-form").addEventListener("submit",function(e){e.preventDefault();var b=e.target.querySelector("button");b.disabled=true;
   RMStore.login($("pw").value).then(function(r){b.disabled=false;if(r.ok){$("login-err").hidden=true;$("pw").value="";show();}else{$("login-err").textContent=r.error;$("login-err").hidden=false;$("pw").select();}},
     function(){b.disabled=false;$("login-err").textContent="サーバーにつながりませんでした。少し待ってからやり直してください。";$("login-err").hidden=false;});});
-$("logout").addEventListener("click",function(){closePage();RMStore.logout().then(show);});
+$("logout").addEventListener("click",function(){closePage();if(twT)twSaveDraft();RMStore.logout().then(show);});
 /* サーバーへの保存の様子 */
 window.addEventListener("rm:sync",function(e){var s=e.detail.state,box=$("sync");if(!box)return;box.dataset.state=s;
   box.textContent=s==="saving"?"サーバーに保存しています…":s==="saved"?"サーバーに保存しました。":e.detail.msg;
@@ -161,7 +161,7 @@ function engJob(){clearTimeout(ejTimer);ejTimer=null;if(ejRun)return ejRun;if(!R
     return list.reduce(function(p,ja,i){return p.then(function(){ejSay("英語に訳しています… "+(i+1)+" / "+list.length,"saving");return RMNmt.text(ja);}).then(function(r){made[ja]=r.bad?{d:r.e,why:r.bad}:r.e;});},Promise.resolve());
   }).then(function(){ejRun=null;if(!RMStore.isAdmin())return;var d=RMStore.load(),keep=RMStore.enMissing(d).keep,tr={};
       Object.keys(d.tr||{}).forEach(function(k){if(keep[k])tr[k]=d.tr[k];});Object.keys(made).forEach(function(k){if(keep[k])tr[k]=made[k];});d.tr=tr;RMStore.save(d);RMStore.setTr(tr);
-      engShow=engShow.filter(function(f){return f();});var ng=Object.keys(made).filter(function(k){return typeof made[k]!=="string"&&keep[k];}).length;ejSay("英語に訳しました"+(ng?"("+ng+"件は確かめが必要です。ルールの下の赤い字を見てください)":"")+"。","saved");
+      engShow=engShow.filter(function(f){return f();});var ng=Object.keys(made).filter(function(k){return typeof made[k]!=="string"&&keep[k];}).length;ejSay("英語に訳しました"+(ng?"("+ng+"件は確かめが必要です。本文の下の赤い字を見てください)":"")+"。","saved");
       return RMStore.enMissing(d).need.length?engJob():null;},
     function(e){ejRun=null;ejFail=true;ejSay("英語の自動の訳を作れませんでした("+e.message+")。簡易の訳で出します。画面を読み込み直すと、もう一度試します。","error");});
   return ejRun;}
@@ -169,7 +169,7 @@ function engSoon(){clearTimeout(ejTimer);ejTimer=setTimeout(engJob,1600);}
 /* 公開の前に、訳が終わるのを待つ */
 function engReady(then){if(ejFail||!ejRun&&!RMStore.enMissing(RMStore.load()).need.length){then();return;}say("英語の訳を仕上げています。終わると確認画面が開きます。");engJob().then(function(){say("");then();});}
 /* ルールの下に出す英語。日本語を直すと訳し直す。手で直した英語は、日本語が変わらない間だけ使う */
-function engBox(r,ta,rid){var how=el("p",{className:"r-note"}),out=el("p",{className:"en-out"}),edit=el("textarea",{id:rid+"e",rows:3,hidden:true}),bt=el("button",{className:"btn",type:"button",text:"英語を直す"}),re=el("button",{className:"btn",type:"button",text:"自動の訳に戻す"}),yes=el("button",{className:"btn",type:"button",text:"この訳で出す"}),timer;
+function engBox(r,ta,rid,onEdit){var changed=onEdit||pageChanged;var how=el("p",{className:"r-note"}),out=el("p",{className:"en-out"}),edit=el("textarea",{id:rid+"e",rows:3,hidden:true}),bt=el("button",{className:"btn",type:"button",text:"英語を直す"}),re=el("button",{className:"btn",type:"button",text:"自動の訳に戻す"}),yes=el("button",{className:"btn",type:"button",text:"この訳で出す"}),timer;
   out.lang=edit.lang="en";edit.setAttribute("aria-label",r.id+" の英語");
   function show(){var e=r.text.trim()?RMStore.enText(r):{text:"",how:"empty"};
     how.textContent={official:"英語(運営の訳)",manual:"英語(手で直したもの)",auto:"英語(自動の訳)",empty:"英語: 本文を書くと、ここに自動の訳が出ます。"}[e.how]||(e.draft?"英語: この訳は意味がずれているかもしれないので、英語のページには日本語で出します。合っていれば「この訳で出す」、違えば「英語を直す」を押してください。(気になる点: "+e.why+")":ejFail?"英語: 訳せませんでした。英語のページにも日本語で出ます。「英語を直す」で書けます。":"英語: 訳しています…");
@@ -181,7 +181,7 @@ function engBox(r,ta,rid){var how=el("p",{className:"r-note"}),out=el("p",{class
   re.addEventListener("click",function(){delete r.en;edit.hidden=true;show();changed();});
   engShow.push(function(){if(!out.isConnected)return false;show();return true;});show();return el("div",{className:"en-box"},[how,out,edit,el("div",{className:"en-ops"},[yes,bt,re])]);}
 function cleanCopy(o){var c=clone(o);c.groups.forEach(function(g){g.rules.forEach(function(r){delete r._new;});});return c;}
-function changed(structural){engSoon();if(structural)renderEditor();histPage[structural?"commit":"record"]();autosave();crumbs();}
+function pageChanged(structural){engSoon();if(structural)renderEditor();histPage[structural?"commit":"record"]();autosave();crumbs();}
 ["c-title","c-sub","c-desc"].forEach(function(id){$(id).addEventListener("input",function(){if(!ed)return;ed[{"c-title":"title","c-sub":"subtitle","c-desc":"desc"}[id]]=$(id).value;changed();});});
 $("g-add").addEventListener("click",function(){if(!guard()||!ed)return;ed.groups.push({title:"新しい見出し",rules:[],sectionKey:newSec()});changed(true);var bs=document.querySelectorAll(".g-box input[type=text]");if(bs.length)bs[bs.length-1].select();});
 $("c-cat").addEventListener("change",function(){if(!ed)return;ed.cat=$("c-cat").value;changed();});
@@ -263,14 +263,63 @@ function buildGone(d){var g=d.chapters.filter(function(c){return c.off==="remove
     b.addEventListener("click",function(){if(!guard())return;var e=RMStore.load(),x=chapterOf(e,c.id);x.off="new";if(!x.draft)x.draft=clone(x.pub);RMStore.save(e);openPage(c.id);say("下書きに戻しました。「公開する」を押すと、もう一度サイトに出ます。");});
     ul.appendChild(el("li",{},[el("span",{text:c.id+" "+c.pub.title}),b]));});}
 
+/* ---------- シマトリの開催回 ---------- */
+var tw=[],twT=null;
+function twSaveDraft(){clearTimeout(twT);twT=null;if(!RMStore.isAdmin()||!RMStore.canTw())return;var d=RMStore.load();
+  if(JSON.stringify(tw)===JSON.stringify(RMStore.twOf(d,false)))delete d.draftTw;else d.draftTw=clone(tw);RMStore.save(d);twState();}
+function twState(){var on=!!RMStore.load().draftTw;$("tw-state").textContent=on?"下書きがあります(まだ公開していません)。":"いまの内容が公開中です。";$("tw-discard").hidden=!on;}
+function twChanged(structural){if(structural)twDraw();engSoon();histTw[structural?"commit":"record"]();clearTimeout(twT);twT=setTimeout(twSaveDraft,800);}
+function p2(n){return String(n).padStart(2,"0");}
+function dayAdd(day,n){var t=new Date(day+"T12:00:00Z");t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10);}
+/* 終わりの時刻が始まりより早ければ、次の日とみなす(22:00〜0:30 など) */
+function twTime(e,day,s,t){e.start=day&&s?day+"T"+s:"";e.end=day&&s&&t?(t<=s?dayAdd(day,1):day)+"T"+t:"";}
+function twOver(e){return e.end&&Date.parse(e.end+":00+09:00")<Date.now();}
+function twName(e){if(!e.start)return "日時がまだの回";var q=e.start.split("T"),m=q[0].split("-");return +m[1]+"月"+ +m[2]+"日("+"日月火水木金土"[new Date(q[0]+"T12:00:00Z").getUTCDay()]+")"+(twOver(e)?" 終わった回":"");}
+function twDraw(){var box=$("tw-list");box.textContent="";if(!tw.length)box.appendChild(el("p",{className:"help",text:"開催回がありません。「開催回を1つ足す」を押してください。"}));
+  tw.forEach(function(e,ei){var id="tw"+ei,sec=el("section",{className:"g-box tw-ev"+(twOver(e)?" over":"")}),h=el("h2",{text:twName(e)});
+    var day=el("input",{type:"date",id:id+"d",value:e.start.slice(0,10)}),s=el("input",{type:"time",id:id+"s",value:e.start.slice(11,16)}),t=el("input",{type:"time",id:id+"e",value:e.end.slice(11,16)}),nx=el("p",{className:"r-note"});
+    function next(){nx.textContent=e.end&&e.end.slice(0,10)!==e.start.slice(0,10)?"終わりは次の日の "+e.end.slice(11,16)+" です。":"";h.textContent=twName(e);}
+    [day,s,t].forEach(function(x){x.addEventListener("input",function(){twTime(e,day.value,s.value,t.value);if(day.value||s.value||t.value)e._t=[day.value,s.value,t.value];next();twChanged();});});
+    if(e._t&&!e.start){day.value=e._t[0];s.value=e._t[1];t.value=e._t[2];}next();
+    function f(l,c){return el("div",{},[el("label",{htmlFor:c.id,text:l}),c]);}
+    var copy=el("button",{className:"btn",type:"button",text:"写して次の週の回を作る"}),del=el("button",{className:"btn danger",type:"button",text:"この回を消す"});
+    copy.addEventListener("click",function(){twAdd(e);});armed(del,"本当に消す",function(){tw.splice(ei,1);twChanged(true);say(twName(e)+"を消しました。「公開する」を押すと、サイトからも消えます。");});
+    sec.appendChild(h);sec.appendChild(el("div",{className:"tw-when"},[f("開催日",day),f("始まり",s),f("終わり",t)]));sec.appendChild(nx);
+    e.items.forEach(function(it,ii){var k=id+"i"+ii,ti=el("input",{type:"text",id:k+"t",value:it.title}),ta=el("textarea",{id:k,value:it.body,rows:3});
+      ti.addEventListener("input",function(){it.title=ti.value;twChanged();});ta.addEventListener("input",function(){it.body=ta.value;twChanged();});
+      var up=el("button",{className:"btn",type:"button",text:"上へ",disabled:ii===0}),rm=el("button",{className:"btn danger",type:"button",text:"消す"});
+      up.addEventListener("click",function(){e.items.splice(ii-1,0,e.items.splice(ii,1)[0]);twChanged(true);});armed(rm,"本当に消す",function(){e.items.splice(ii,1);twChanged(true);});
+      var asRule=new Proxy(it,{get:function(o,p){return p==="text"?o.body:p==="id"?twName(e)+" "+o.title:o[p];}}); // engBox はルール1件の形で受け取る
+      sec.appendChild(el("div",{className:"tw-item"},[el("div",{},[el("label",{htmlFor:k+"t",text:"項目の名前"}),ti,el("label",{htmlFor:k,text:"内容"}),ta,engBox(asRule,ta,k,twChanged)]),el("div",{className:"r-ops"},[up,rm])]));});
+    var add=el("button",{className:"btn",type:"button",text:"項目を1つ足す"});add.addEventListener("click",function(){e.items.push({title:"",body:""});twChanged(true);var x=$(id+"i"+(e.items.length-1)+"t");if(x)x.focus();});
+    sec.appendChild(el("div",{className:"row-actions"},[add,copy,del]));box.appendChild(sec);});}
+function twAdd(from){if(!guard()||!RMStore.canTw())return;var e={id:"tw"+Date.now(),start:"",end:"",items:[]},day=RMStore.today();
+  if(from&&from.start){var d=dayAdd(from.start.slice(0,10),7);while(d<day)d=dayAdd(d,7);twTime(e,d,from.start.slice(11),from.end.slice(11));e.items=clone(from.items);}
+  else e.items=["武器制限","参加制限・蘇生","車両修理"].map(function(x){return {title:x,body:""};});
+  tw.unshift(e);twChanged(true);$("tw0d").focus();say(from&&from.start?"前の回を写して、"+twName(e)+"の回を作りました。日時と内容を直してください。":"開催回を足しました。日時と内容を書いてください。");}
+function buildTw(){RMStore.setTr(RMStore.load().tr);tw=RMStore.twOf(RMStore.load(),true).sort(function(a,b){return b.start.localeCompare(a.start);});var old=!RMStore.canTw();$("tw-old").hidden=!old;$("tw-add").disabled=$("tw-publish").disabled=old;twDraw();twState();histTw.reset();}
+histTw=new Hist(function(){return tw;},function(s){tw=s;twDraw();engSoon();clearTimeout(twT);twT=setTimeout(twSaveDraft,300);});
+$("tw-add").addEventListener("click",function(){twAdd(tw.filter(function(e){return e.start;}).sort(function(a,b){return b.start.localeCompare(a.start);})[0]);});
+function twProblem(){var seen={},c=chapterOf(RMStore.load(),"07");if(!c||c.off||!c.pub.groups.some(function(g){return g.sectionKey==="sec-07-02";}))return "ギャングルールの章か「シマトリ」の見出しがサイトに無いため、開催回を出す場所がありません。先に「ルールの章」で戻してください。";
+  for(var i=0;i<tw.length;i++){var e=tw[i];if(!e.start||!e.end)return "開催日・始まり・終わりが空の回があります。";if(seen[e.start])return twName(e)+"の同じ時刻の回が2つあります。";seen[e.start]=1;
+    if(!e.items.length)return twName(e)+"の項目が1つもありません。";for(var j=0;j<e.items.length;j++)if(!e.items[j].title.trim()||!e.items[j].body.trim())return twName(e)+"に、名前か内容が空の項目があります。書くか、「消す」を押してください。";}return "";}
+$("tw-publish").addEventListener("click",function(){if(!guard())return;var p=twProblem();if(p){say(p);return;}twSaveDraft();engReady(twCheck);});
+function twCheck(){var d=RMStore.load(),day=RMStore.today(),entry=$("tw-post").checked?{id:"auto-tw-"+day,date:day,kind:"rule",title:{ja:$("tw-note").value.trim()||"シマトリの開催回ごとのルールを更新しました"},summary:{ja:""},links:["#/c/07/sec-07-02"],auto:true}:null;
+  d.draftNews=withAuto(d.news,entry);RMStore.save(d);
+  openConfirm({title:"シマトリの開催回の公開前の確認",after:"index.html?preview=1#/c/07/sec-07-02",before:"index.html#/c/07/sec-07-02",top:entry?"index.html?preview=1#/#h-new":null,ok:"この内容で公開する",
+    onOk:function(){var e=RMStore.load();e.tw=clone(tw).map(function(x){delete x._t;x.items.forEach(function(i){i.title=i.title.trim();i.body=i.body.trim();if(i.en&&i.en.ja!==i.body)i.en.ja=i.body;});return x;});delete e.draftTw;delete e.draftNews;e.news=withAuto(e.news,entry);RMStore.save(e);
+      $("tw-note").value="";$("tw-post").checked=true;buildNews();buildTw();showPublished("シマトリの開催回を公開しました("+RMStore.now()+")。"+(entry?"トップの「最近の更新」にも自動で載せました。":""),"index.html#/c/07/sec-07-02");},
+    onCancel:function(){var e=RMStore.load();delete e.draftNews;RMStore.save(e);}});}
+armed($("tw-discard"),"本当に捨てる",function(){if(!guard())return;clearTimeout(twT);twT=null;var d=RMStore.load();delete d.draftTw;RMStore.save(d);buildTw();say("下書きを捨てました。");});
+
 /* ---------- トップの文章 ---------- */
-function buildTop(){var s=RMStore.load().site;$("t-h1").value=s.h1;$("t-lead").value=s.lead;$("t-must").value=s.mustText;linkOptions($("t-href"),s.mustHref,false);histTop.reset();}
-function readTop(){return {h:$("t-h1").value,l:$("t-lead").value,m:$("t-must").value,c:$("t-href").value};}
-function fillTop(s){$("t-h1").value=s.h;$("t-lead").value=s.l;$("t-must").value=s.m;$("t-href").value=s.c;}
+function buildTop(){var s=RMStore.load().site;$("t-h1").value=s.h1;$("t-lead").value=s.lead;$("t-must").value=s.mustText;$("t-dc").value=s.discord===undefined?RMStore.DISCORD:s.discord;linkOptions($("t-href"),s.mustHref,false);histTop.reset();}
+function readTop(){return {h:$("t-h1").value,l:$("t-lead").value,m:$("t-must").value,c:$("t-href").value,d:$("t-dc").value};}
+function fillTop(s){$("t-h1").value=s.h;$("t-lead").value=s.l;$("t-must").value=s.m;$("t-href").value=s.c;$("t-dc").value=s.d;}
 histTop=new Hist(readTop,fillTop);
 $("tab-top").addEventListener("input",function(){histTop.record();});$("tab-top").addEventListener("change",function(){histTop.record();});
-$("top-save").addEventListener("click",function(){if(!guard())return;var h=$("t-h1").value.trim(),l=$("t-lead").value.trim(),m=$("t-must").value.trim();
-  if(!h||!l||!m){say("空の欄があります。3つとも入れてください。");return;}var d=RMStore.load();d.draftSite={h1:h,lead:l,mustText:m,mustHref:$("t-href").value};RMStore.save(d);
+$("top-save").addEventListener("click",function(){if(!guard())return;var h=$("t-h1").value.trim(),l=$("t-lead").value.trim(),m=$("t-must").value.trim(),dc=$("t-dc").value.trim();
+  if(!h||!l||!m){say("空の欄があります。見出し・説明・リンクの文は、3つとも入れてください。");return;}if(dc&&!RMStore.dcOk(dc)){say("Discordの招待リンクは https://discord.gg/ から始まる形で入れてください。");return;}var d=RMStore.load();d.draftSite={h1:h,lead:l,mustText:m,mustHref:$("t-href").value,discord:dc};RMStore.save(d);
   openConfirm({title:"トップの文章の公開前の確認",after:"index.html?preview=1",before:"index.html",ok:"この内容で公開する",
     onOk:function(){var e=RMStore.load();e.site=e.draftSite;delete e.draftSite;RMStore.save(e);showPublished("トップの文章を公開しました("+RMStore.now()+")。","index.html");},
     onCancel:function(){var e=RMStore.load();delete e.draftSite;RMStore.save(e);}});});
@@ -280,8 +329,8 @@ $("b-export").addEventListener("click",function(){if(!guard())return;flushDraft(
 $("b-file").addEventListener("change",function(){if(!guard())return;var f=this.files[0],inp=this;if(!f)return;var r=new FileReader();r.onload=function(){try{RMStore.importJSON(r.result);cur=null;ed=null;$("editor-wrap").hidden=true;buildAll();say("ファイルの内容に戻しました。");}catch(e){say("このファイルは読み込めませんでした。この画面で書き出したファイルを選んでください。");}inp.value="";};r.readAsText(f);});
 armed($("b-reset"),"本当に最初に戻す",function(){if(!guard())return;clearTimeout(saveT);saveT=null;RMStore.reset().then(function(){cur=null;ed=null;$("editor-wrap").hidden=true;buildAll();say("最初の状態に戻しました。");},function(e){say("戻せませんでした: "+e.message);});});
 
-function buildAll(){engSoon();buildNews();buildPick();buildTop();stepUi();}
-window.addEventListener("beforeunload",flushDraft);
+function buildAll(){engSoon();buildNews();buildPick();buildTw();buildTop();stepUi();}
+window.addEventListener("beforeunload",function(){flushDraft();if(twT)twSaveDraft();});
 RMStore.ready.then(function(server){
   if(server){$("proto").textContent="入力した内容はサーバーに保存されます。公開するまでは、管理者だけが見られる下書きです。";$("demo-hint").hidden=true;
     $("b-reset-help").textContent="すべての編集が消え、12月16日に公開された内容に戻ります。サイトにもすぐ反映されます(元に戻せないので、先に書き出してください)。";}

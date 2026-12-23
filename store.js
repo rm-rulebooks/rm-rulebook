@@ -7,7 +7,7 @@ var KEY="rm_book_v1",SES="rm_book_admin",LANG="rm_book_lang";
 var DEMO_PASSWORD="rm-admin-demo"; // 試作(サーバーなし)のときだけ使うパスワード
 var LS=(function(){try{var k="__t";localStorage.setItem(k,"1");localStorage.removeItem(k);return localStorage;}catch(e){var m={};return {getItem:function(k){return k in m?m[k]:null;},setItem:function(k,v){m[k]=String(v);},removeItem:function(k){delete m[k];}};}})();
 var COLORS={"01":"#f6e7a6","02":"#f7c4b4","03":"#f5a9c8","04":"#d8a8f0","05":"#a9e3d0","06":"#a8c8ff","07":"#eeb5f7","08":"#bfe6a8","09":"#9fe0ea","10":"#b9bcff","11":"#f0d3a8","12":"#d6e2b0"};
-var SITE_JA={h1:"はじめての人も、ようこそ。",lead:"住民もジョブもさまざまなサーバーです。RMはロールプレイ(RP)必須ではありません。自分らしく遊ぶために、参加前・犯罪前・就職前に、当てはまるルールを確認してください。",mustText:"シマトリに出る前に: 開催回ごとのルール",mustHref:"#/c/07/sec-07-02"};
+var SITE_JA={h1:"はじめての人も、ようこそ。",lead:"住民もジョブもさまざまなサーバーです。RMはロールプレイ(RP)必須ではありません。自分らしく遊ぶために、参加前・犯罪前・就職前に、当てはまるルールを確認してください。",mustText:"シマトリに出る前に: 開催回ごとのルール",mustHref:"#/c/07/sec-07-02",discord:"https://discord.gg/zgRDZXFJr"};
 var SITE_EN={h1:"Welcome, newcomers too.",lead:"RM is a server with all kinds of residents and jobs. Roleplay (RP) is not required. Before you join, commit a crime or take a job, check the rules that apply to you.",mustText:"Before a Territory War: rules for each session",mustHref:"#/c/07/sec-07-02"};
 /* トップの「ルール一覧」での分け方 */
 var CATS={"01":"all","02":"all","05":"all","03":"crime","04":"crime","06":"crime","07":"crime","08":"job","09":"job","10":"job","11":"job","12":"job"};
@@ -26,7 +26,7 @@ function emit(state,msg){try{window.dispatchEvent(new CustomEvent("rm:sync",{det
    別サイトのクッキーは使えないので、ログインの印は sessionStorage に置いて Authorization で送る(タブを閉じると消える) */
 var API=(window.RM_API||"").replace(/\/$/,""),TOK="rm_book_token",COPY="rm_book_copy",offline=false;
 function token(v){try{if(v===undefined)return sessionStorage.getItem(TOK)||"";if(v)sessionStorage.setItem(TOK,v);else sessionStorage.removeItem(TOK);}catch(e){}return "";}
-var server=false,admin=false,doc=null,version=0,pending=null,chain=Promise.resolve(),timer=null;
+var twSave=true,server=false,admin=false,doc=null,version=0,pending=null,chain=Promise.resolve(),timer=null;
 function api(path,opt){opt=opt||{};opt.credentials=API?"omit":"same-origin";
   var simple=API&&!opt.method&&path.indexOf("/api/admin")!==0&&path!=="/api/me"; // 読むだけの通信は、事前確認の通信が要らない形にする
   opt.headers=Object.assign(simple?{}:{"x-rm":"1"},opt.headers||{});if(API&&!simple&&token())opt.headers.authorization="Bearer "+token();
@@ -44,7 +44,7 @@ function flush(){clearTimeout(timer);timer=null;if(!pending)return chain;var d=p
   return chain;}
 
 var params=new URLSearchParams(location.search),wantAdmin=/admin(\.html)?$/.test(location.pathname)||params.get("preview")==="1";
-var ready=(location.protocol==="file:"?Promise.reject():api("/api/version")).then(function(j){if(typeof j.version!=="number")throw 0;server=true;
+var ready=(location.protocol==="file:"?Promise.reject():api("/api/version")).then(function(j){if(typeof j.version!=="number")throw 0;server=true;twSave=!!j.tw;
     return wantAdmin?api("/api/me").then(function(m){admin=!!m.admin;}):null;}).then(pull)
   .catch(function(){doc=null;server=false;if(!API)return;
     /* 別の場所の Worker につながらない: 前に読めた内容(無ければ最初の内容)を出し、そのことを知らせる */
@@ -85,6 +85,7 @@ function enMissing(d,pubOnly){TR=d.tr||{};official();var need=[],keep={};
     ["title","subtitle","desc"].forEach(function(k){if(!O||O.ja[k]!==p[k])title(p[k]);});
     p.groups.forEach(function(g){title(g.title);g.rules.forEach(function(r){var e=enText(r);if(e.how==="official"||e.how==="manual")return;if(r.fineName!=null){title(r.fineName);return;}if(/[｜|]\s*必要PD/.test(r.text)){title(r.text.split(/\s*[｜|]/)[0]);return;}body(r.text);});});});});
   d.news.concat(pubOnly?[]:d.draftNews||[]).forEach(function(n){if(!n.title.en)title(n.title.ja);if(n.summary&&n.summary.ja&&!n.summary.en)n.summary.ja.split("\n").forEach(function(l){body(newsLine(l));});});
+  [d.tw,pubOnly?null:d.draftTw].forEach(function(l){(l||[]).forEach(function(e){e.items.forEach(function(i){title(i.title);if(!(i.en&&i.en.ja===i.body))body(i.body);});});});
   [d.site,pubOnly?null:d.draftSite].forEach(function(s){if(s)["h1","lead","mustText"].forEach(function(k){if(s[k]!==SITE_JA[k])body(s[k]);});});
   return {need:need.filter(function(x,i,a){return a.indexOf(x)===i;}),keep:keep};}
 function newsLine(l){var m=/^(?:追加|変更|削除)[:：]\s*RM-\d\d-\d+\s*(.*)$/.exec(l)||/^→\s*(.*)$/.exec(l);return m?m[1]:l;}
@@ -104,7 +105,13 @@ function enNews(n){n=clone(n);if(!n.title.en)n.title.en=enTitle(n.title.ja);
   if(n.summary&&n.summary.ja&&!n.summary.en)n.summary.en=n.summary.ja.split("\n").map(function(l){var m=/^(追加|変更|削除)[:：]\s*(RM-\d\d-\d+)\s*(.*)$/.exec(l),a=/^→\s*(.*)$/.exec(l);
     function tr(s){return s?trOf(s)||window.RMTranslate.text(s)||s:"";}
     return m?{追加:"Added",変更:"Changed",削除:"Removed"}[m[1]]+": "+m[2]+" "+tr(m[3]):a?"→ "+tr(a[1]):tr(l);}).join("\n");return n;}
-function enSite(s){var o={};Object.keys(SITE_JA).forEach(function(k){o[k]=s[k]===SITE_JA[k]?SITE_EN[k]:k==="mustHref"?s[k]:trOf(s[k])||window.RMTranslate.text(s[k]||"")||s[k];});return o;}
+function enSite(s){var o={};Object.keys(SITE_JA).forEach(function(k){o[k]=k==="mustHref"||k==="discord"?s[k]:s[k]===SITE_JA[k]?SITE_EN[k]:trOf(s[k])||window.RMTranslate.text(s[k]||"")||s[k];});return o;}
+/* シマトリの開催回 [{id,start,end,items:[{title,body,en?}]}]。まだ一度も編集していなければ、最初の内容を使う */
+function twOf(d,draft){var e=draft&&d.draftTw||d.tw;return clone(e||(window.RM_SEED.ja.territoryEvents||[]));}
+function twEn(list){return list.map(function(e){e.items=e.items.map(function(i){var x=enText({text:i.body,en:i.en}),known=window.RMTranslate.memory(i.body);
+  return {title:enTitle(i.title),body:x.text||i.body,ja:!x.text,orig:x.how==="auto"&&!known?i.body:""};});return e;});}
+/* Discord の招待リンク。形が違うものは出さない。空なら載せない */
+function dcOk(u){return /^https:\/\/(discord\.gg|discord\.com\/invite)\/[\w-]+$/.test(u||"");}
 /* 公開サイトが読むデータ。preview=true かつ管理者のときだけ下書きを使う */
 function view(lang,preview){var d=load(),S=window.RM_SEED;TR=d.tr||{};var pv=!!(preview&&isAdmin());
   /* まだ公開していない章と、サイトから外した章は出さない。プレビューでは、下書き・外す予定・並び順の案を反映する */
@@ -115,15 +122,15 @@ function view(lang,preview){var d=load(),S=window.RM_SEED;TR=d.tr||{};var pv=!!(
     o.cat=src.cat||CATS[c.id]||"other";    o.color=c.color;o.editedAt=c.editedAt;return o;});
   var news=(pv&&d.draftNews)?d.draftNews:d.news;
   if(lang==="en")news=news.map(enNews);
-  var site=(pv&&d.draftSite)?d.draftSite:d.site;if(lang==="en")site=enSite(site);
-  return {chapters:chapters,news:clone(news),site:clone(site),territory:clone((lang==="en"?S.en:S.ja).territoryEvents||[]),preview:pv,lang:lang};}
+  var site=clone((pv&&d.draftSite)?d.draftSite:d.site);if(site.discord===undefined)site.discord=SITE_JA.discord;if(!dcOk(site.discord))site.discord="";if(lang==="en")site=enSite(site);
+  return {chapters:chapters,news:clone(news),site:clone(site),territory:lang==="en"?(official(),twEn(twOf(d,pv))):twOf(d,pv),preview:pv,lang:lang};}
 /* 公開サイト: ほかの人(Discordからも)が公開したら、開いているページも書き換える(30秒ごとに確認) */
 function watch(cb){if(server){setInterval(function(){if(document.hidden)return;api("/api/version").then(function(j){if(j.version!==version&&!pending&&!timer)pull().then(function(){cb();});}).catch(function(){});},30000);}
   window.addEventListener("storage",function(e){if(e.key===KEY)cb();});}
 window.addEventListener("pagehide",function(){if(pending)flush();});
 
 window.RMStore={ready:ready.then(function(){return server;}),load:load,save:save,view:view,watch:watch,flush:flush,now:now,today:today,clone:clone,KINDS:KINDS,KINDS_EN:KINDS_EN,KEY:KEY,
-  isServer:function(){return server;},isOffline:function(){return offline;},CATS:CATS,COLORS:Object.keys(COLORS).sort().map(function(k){return COLORS[k];}),
+  isServer:function(){return server;},twOf:twOf,canTw:function(){return twSave;},dcOk:dcOk,DISCORD:SITE_JA.discord,isOffline:function(){return offline;},CATS:CATS,COLORS:Object.keys(COLORS).sort().map(function(k){return COLORS[k];}),
   reset:function(){if(server){clearTimeout(timer);pending=null;return chain=chain.then(function(){return api("/api/admin/reset",{method:"POST"});}).then(function(j){if(j._status!==200)throw new Error(j.error);doc=j.doc;version=j.version;});}
     LS.removeItem(KEY);load();return Promise.resolve();},
   exportJSON:function(){return JSON.stringify(load(),null,2);},

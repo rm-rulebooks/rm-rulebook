@@ -11,7 +11,7 @@ var main=$("main"),qIn=$("q");
 var PREVIEW=new URLSearchParams(location.search).get("preview")==="1";
 var lang=RMStore.lang(),V;
 var T={
- ja:{sideL:"RM サーバールール",sideR:function(c,n){return "全"+c+"章 "+n+"項目";},say:["ルールは","。","最後に変わったのは","次のシマトリは"],sayCnt:function(c,n){return "全"+c+"章、"+n+"項目";},asList:"見出しまで一覧で見る",
+ ja:{discord:"Discordに参加する",sideL:"RM サーバールール",sideR:function(c,n){return "全"+c+"章 "+n+"項目";},say:["ルールは","。","最後に変わったのは","次のシマトリは"],sayCnt:function(c,n){return "全"+c+"章、"+n+"項目";},asList:"見出しまで一覧で見る",
   groups:[["all","みんなが読むルール"],["crime","犯罪とギャングのルール"],["job","仕事ごとのルール"],["other","そのほかのルール"]],jaOnly:"",offline:"最新の内容を読み込めませんでした。前に読み込んだ内容を表示しています。",
   chUnit:"章",updated:"最終更新",scenesLead:"いまの状況に近いものを選ぶと、読むルールへ進みます。",endTitle:"参加する前に、まずここから",endLead:"サーバールールは、参加する人全員が読む基本のルールです。",slide:function(n){return n+"枚目の写真を見る";},pause:"写真の切り替えを止める",play:"写真の切り替えを再開する",
   home:"トップ",menu:"メニュー",close:"閉じる",searchShort:"ルールを検索",navs:[["ルール一覧","#/rules"],["参加人数","#/c/06"],["補填の申請","#/c/05"],["はじめての方へ","#/c/01"],["更新履歴","#/updates"]],
@@ -28,7 +28,7 @@ var T={
   preview:"公開前のプレビューです(管理者だけに表示されています)。まだサイトには出ていません。",pick:"章を選ぶ",zoom:"閉じる",
   scenesList:[["初めて参加する前に","#/c/01","サーバールール"],["犯罪に参加する前に","#/c/03","犯罪ルール"],["強盗の人数を確かめる","#/c/06","PD・犯罪者参加人数"],["補填を申請するとき","#/c/05","補填・その他"],["罰金額を調べる","#/c/09/sec-09-06","PDルール"],["仕事を選ぶ・就職する","#/c/02","職業・市民区分"]],
   wd:["日","月","火","水","木","金","土"]},
- en:{sideL:"RM Server Rules",sideR:function(c,n){return c+" chapters, "+n+" rules";},say:["The book has ",".","Last changed on ","The next Territory War is "],sayCnt:function(c,n){return c+" chapters and "+n+" rules";},asList:"See every heading",
+ en:{discord:"Join our Discord",sideL:"RM Server Rules",sideR:function(c,n){return c+" chapters, "+n+" rules";},say:["The book has ",".","Last changed on ","The next Territory War is "],sayCnt:function(c,n){return c+" chapters and "+n+" rules";},asList:"See every heading",
   groups:[["all","For everyone"],["crime","Crime and gangs"],["job","Rules by job"],["other","Other rules"]],jaOnly:"This chapter was translated automatically. If anything is unclear, the Japanese text decides.",offline:"Could not load the latest version. Showing an earlier copy.",
   chUnit:"chapters",updated:"Last updated",scenesLead:"Pick the situation closest to yours to go to the rules you need.",endTitle:"Start here before you join",endLead:"The Server Rules are the basics that everyone reads.",slide:function(n){return "Show photo "+n;},pause:"Pause the photos",play:"Resume the photos",
   home:"Home",menu:"Menu",close:"Close",searchShort:"Search rules",navs:[["All rules","#/rules"],["Headcounts","#/c/06"],["Compensation","#/c/05"],["New here","#/c/01"],["Updates","#/updates"]],
@@ -96,7 +96,7 @@ function twWhen(e){var p=e.start.split("T"),q=p[0].split("-"),w=new Date(p[0]+"T
   return (lang==="ja"?Number(q[1])+"月"+Number(q[2])+"日("+T.ja.wd[w]+")":md(p[0])+" ("+T.en.wd[w]+")")+" "+p[1]+"〜"+e.end.split("T")[1];}
 function twUpcoming(){var n=Date.now();return V.territory.filter(function(e){return jst(e.end)>=n;}).sort(function(a,b){return a.start.localeCompare(b.start);});}
 function twBlock(){var up=twUpcoming(),n=Date.now(),past=V.territory.filter(function(e){return jst(e.end)<n;});
-  function card(e){return '<div class="tw"><p class="tw-when">'+esc(twWhen(e))+'</p><dl>'+e.items.map(function(i){return "<dt>"+esc(i.title)+"</dt><dd>"+esc(i.body)+"</dd>";}).join("")+"</dl></div>";}
+  function card(e){return '<div class="tw"><p class="tw-when">'+esc(twWhen(e))+'</p><dl>'+e.items.map(function(i){return "<dt>"+esc(i.title)+"</dt><dd"+(i.ja?' lang="ja"':"")+">"+esc(i.body)+(i.orig?'<p class="auto">'+t("auto")+' <span lang="ja">'+esc(i.orig)+"</span></p>":"")+"</dd>";}).join("")+"</dl></div>";}
   return '<section class="tw-box" aria-labelledby="tw-h"><h3 class="h3" id="tw-h">'+t("twTitle")+"</h3>"+(up.length?up.map(card).join(""):'<p class="note">'+t("twNone")+"</p>")+
     (past.length?"<details><summary>"+t("twPast")+"("+past.length+")</summary>"+past.map(card).join("")+"</details>":"")+"</section>";}
 
@@ -119,6 +119,8 @@ function hasChap(h){var m=/^#\/c\/(\d\d)/.exec(h);return !m||!!chap(m[1]);}
 function chars(s,cls){var n=0;return '<span class="sr-only">'+esc(s)+'</span><span aria-hidden="true" class="'+cls+'">'+s.split("\n").map(function(l){return l.split(/(?<=[、。])|( )/).filter(Boolean).map(function(w){return w===" "?" ":'<span class="wd">'+Array.from(w).map(function(c){return '<i style="--i:'+(n++)+'">'+esc(c)+"</i>";}).join("")+"</span>";}).join("");}).join("<br>")+"</span>";}
 /* 章の英語名(大きな欧文に使う)。英語名が無い章は日本語のまま */
 function enNames(){var m={};if(lang==="en")V.chapters.forEach(function(c){m[c.id]=c.title;});else RMStore.view("en",PREVIEW).chapters.forEach(function(c){m[c.id]=c.title;});RMStore.view(lang,PREVIEW);return m;}
+/* Discord の招待(行き先は管理画面の「トップの文章」で変える。空なら出さない) */
+function dcBtn(cls){return V.site.discord?sticker(V.site.discord,t("discord"),cls).replace("<a ",'<a target="_blank" rel="noopener" '):"";}
 function sticker(href,text,cls){return '<a class="stk '+(cls||"")+'" href="'+esc(href)+'"><span>'+esc(text)+'</span><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M13 20h14M21 14l6 6-6 6"/></svg></a>';}
 function home(){var s=V.site,up=twUpcoming()[0],n=V.news[0],K=lang==="ja"?RMStore.KINDS:RMStore.KINDS_EN,EN=enNames(),C=V.chapters;
   var must=hasChap(s.mustHref)?sticker(s.mustHref,s.mustText,"pink"):"";
@@ -127,7 +129,7 @@ function home(){var s=V.site,up=twUpcoming()[0],n=V.news[0],K=lang==="ja"?RMStor
   h+='<section class="concept"><div class="in"><h1>'+chars(s.h1,"wr")+'</h1><p class="lead">'+chars(s.lead,"wr")+'</p><ul class="say">'+
     '<li>'+t("say")[0]+'<a class="blue" href="#/rules">'+t("sayCnt")(C.length,total())+"</a>"+t("say")[1]+"</li>"+
     (n?"<li>"+t("say")[2]+'<a class="pinkt" href="#/updates">'+esc(md(n.date))+"</a>"+t("say")[1]+"</li>":"")+
-    (up&&chap("07")?"<li>"+t("say")[3]+'<a class="grn" href="#/c/07/sec-07-02">'+esc(twWhen(up))+"</a>"+t("say")[1]+"</li>":"")+"</ul></div></section>";
+    (up&&chap("07")?"<li>"+t("say")[3]+'<a class="grn" href="#/c/07/sec-07-02">'+esc(twWhen(up))+"</a>"+t("say")[1]+"</li>":"")+"</ul>"+dcBtn("bl")+"</div></section>";
   var mq="<span>RULES</span> <em>for</em> <b>everyone</b> ";
   h+='<div class="mq" aria-hidden="true"><p lang="en">'+mq+mq+mq+mq+"</p></div>";
   h+='<section class="reel" data-dark aria-labelledby="h-cat" style="--n:'+C.length+'"><div class="pin"><div class="rhd"><h2 id="h-cat">'+t("chapters")+'</h2><a href="#/rules">'+t("asList")+'</a></div><canvas aria-hidden="true"></canvas><ol>'+C.map(function(c,i){var e=EN[c.id]||c.title;
@@ -137,7 +139,7 @@ function home(){var s=V.site,up=twUpcoming()[0],n=V.news[0],K=lang==="ja"?RMStor
     t("scenesList").filter(function(x){return hasChap(x[1]);}).map(function(x){return '<li><a href="'+x[1]+'">'+RMIcons.icon(x[1].slice(4,6))+"<b>"+esc(x[0])+"</b><small>"+esc(linkLabel(x[1]))+"</small></a></li>";}).join("")+"</ul></div></section>";
   h+='<section class="fresh" aria-labelledby="h-new"><div class="in"><h2 class="ttl" id="h-new">'+t("news")+'</h2><ul>'+
     V.news.slice(0,4).map(function(x){return '<li><a href="#/updates/'+esc(x.id)+'"><time datetime="'+esc(x.date)+'">'+esc(x.date.slice(5).replace("-","."))+'</time><div><i class="tag">'+esc(K[x.kind]||x.kind)+"</i><b>"+esc(x.title[lang]||x.title.ja)+"</b></div></a></li>";}).join("")+"</ul>"+sticker("#/updates",t("allNews"),"ink")+"</div></section>";
-  h+='<section class="end"><div class="in"><h2>'+esc(t("endTitle"))+"</h2><p>"+t("endLead")+"</p><div>"+(chap("01")?sticker("#/c/01",t("read")(chap("01").title),"ink"):"")+sticker("#/rules",t("chapters"),"white")+"</div></div></section>";
+  h+='<section class="end"><div class="in"><h2>'+esc(t("endTitle"))+"</h2><p>"+t("endLead")+"</p><div>"+(chap("01")?sticker("#/c/01",t("read")(chap("01").title),"ink"):"")+sticker("#/rules",t("chapters"),"white")+dcBtn("bl")+"</div></div></section>";
   return h;}
 
 /* ---------- トップの動き ---------- */
@@ -239,10 +241,10 @@ document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.bo
 $("gnav").parentNode.addEventListener("click",function(e){if(e.target.closest("a"))menu(false);});
 $("sbtn").addEventListener("click",function(){setTimeout(function(){qIn.focus();},60);});
 $("menu").addEventListener("click",function(){menu(!document.body.classList.contains("open"));});
-function drawNav(){$("gnav").innerHTML=t("navs").map(function(x){return !hasChap(x[1])?"":'<a href="'+x[1]+'">'+x[0]+"</a>";}).join("");$("menu-t").textContent=t(document.body.classList.contains("open")?"close":"menu");
+function drawNav(){$("gnav").innerHTML=t("navs").map(function(x){return !hasChap(x[1])?"":'<a href="'+x[1]+'">'+x[0]+"</a>";}).join("")+(V.site.discord?'<a href="'+esc(V.site.discord)+'" target="_blank" rel="noopener">'+t("discord")+"</a>":"");$("menu-t").textContent=t(document.body.classList.contains("open")?"close":"menu");
   $("menu-chap").innerHTML=V.chapters.map(function(c,i){return '<a href="#/c/'+c.id+'"><span aria-hidden="true">'+num(i)+"</span>"+esc(c.title)+"</a>";}).join("");$("menu-chap").setAttribute("aria-label",t("chapters"));
   $("offline-bar").textContent=t("offline");$("offline-bar").hidden=!RMStore.isOffline();}
-function drawFoot(){$("foot-nav").innerHTML=V.chapters.map(function(c){return '<a href="#/c/'+c.id+'">'+esc(c.title)+"</a>";}).join("");$("foot-nav").setAttribute("aria-label",t("chapters"));}
+function drawFoot(){$("foot-nav").innerHTML=V.chapters.map(function(c){return '<a href="#/c/'+c.id+'">'+esc(c.title)+"</a>";}).join("");$("foot-nav").setAttribute("aria-label",t("chapters"));$("foot-dc").hidden=!V.site.discord;$("foot-dc").href=V.site.discord||"#";$("foot-dc").textContent=t("discord");}
 function setLang(l){lang=RMStore.lang(l);document.documentElement.lang=lang;$("lang").textContent=lang==="ja"?"English":"日本語";$("lang").lang=lang==="ja"?"en":"ja";
   qIn.placeholder=t("searchShort");$("search-label").textContent=t("search");$("sbtn").setAttribute("aria-label",t("search"));$("foot-note").textContent=t("foot");$("foot-admin").textContent=t("admin");
   $("skip").textContent=lang==="ja"?"本文へ移動":"Skip to content";$("preview-bar").textContent=t("preview");$("zoom-close").textContent=t("zoom");route();}
