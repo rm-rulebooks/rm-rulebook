@@ -59,7 +59,7 @@ function crumbs(){var it=crumbItems();drawCrumb($("admin-crumb"),it,false);drawC
 function selectTab(t){var b=document.querySelector('.tabs button[data-tab="'+t+'"]');if(b)b.click();}
 function closePage(){if(cur){flushDraft();cur=null;$("editor-wrap").hidden=true;buildPick();stepUi();}}
 function crumbGo(act){if(!cf.hidden)closeConfirm();if(act==="home")selectTab("news");else if(act==="tab"&&curTab()==="pages")closePage();crumbs();window.scrollTo(0,0);}
-function showPublished(msg,url){$("pub-msg").textContent=msg;$("pub-link").href=url;$("published").hidden=false;closePage();selectTab("news");crumbs();window.scrollTo(0,0);}
+function showPublished(msg,url){engSoon();$("pub-msg").textContent=msg;$("pub-link").href=url;$("published").hidden=false;closePage();selectTab("news");crumbs();window.scrollTo(0,0);}
 $("pub-close").addEventListener("click",function(){$("published").hidden=true;});
 
 /* ---------- ログインとタブ ---------- */
@@ -149,26 +149,46 @@ function renderEditor(){var box=$("groups");box.textContent="";var col=chapterOf
     var add=el("button",{className:"btn g-add",type:"button",text:"この見出しにルールを1つ足す"});
     add.addEventListener("click",function(){var r={id:newId(),text:"",images:[],_new:true};g.rules.push(r);changed(true);var t=document.getElementById(gid+"r"+(g.rules.length-1));if(t)t.focus();});
     gb.appendChild(add);box.appendChild(gb);});}
+/* ---------- 英語の自動の訳 ----------
+   まだ訳していない文を、学習済みモデルで訳して保存する(d.tr)。モデルはこのブラウザの中で動き、文章は外へ出ない。
+   Discord から変えた文は、次に管理画面を開いたときに訳す。 */
+var ejTimer=null,ejRun=null,ejFail=false,engShow=[];
+function ejSay(m,state){var b=$("eng-job");b.textContent=m;b.dataset.state=state||"";}
+function engJob(){clearTimeout(ejTimer);ejTimer=null;if(ejRun)return ejRun;if(!RMStore.isAdmin()||ejFail)return Promise.resolve();
+  var m=RMStore.enMissing(RMStore.load()),list=m.need;if(!list.length)return Promise.resolve();var made={};
+  ejSay("英語の訳を準備しています(はじめの1回だけ約50MBを読み込みます)…","saving");
+  ejRun=RMNmt.load(function(p){ejSay("英語の訳を準備しています(はじめの1回だけ約50MBを読み込みます)… "+p+"%","saving");}).then(function(){
+    return list.reduce(function(p,ja,i){return p.then(function(){ejSay("英語に訳しています… "+(i+1)+" / "+list.length,"saving");return RMNmt.text(ja);}).then(function(r){made[ja]=r.bad?{d:r.e,why:r.bad}:r.e;});},Promise.resolve());
+  }).then(function(){ejRun=null;if(!RMStore.isAdmin())return;var d=RMStore.load(),keep=RMStore.enMissing(d).keep,tr={};
+      Object.keys(d.tr||{}).forEach(function(k){if(keep[k])tr[k]=d.tr[k];});Object.keys(made).forEach(function(k){if(keep[k])tr[k]=made[k];});d.tr=tr;RMStore.save(d);RMStore.setTr(tr);
+      engShow=engShow.filter(function(f){return f();});var ng=Object.keys(made).filter(function(k){return typeof made[k]!=="string"&&keep[k];}).length;ejSay("英語に訳しました"+(ng?"("+ng+"件は確かめが必要です。ルールの下の赤い字を見てください)":"")+"。","saved");
+      return RMStore.enMissing(d).need.length?engJob():null;},
+    function(e){ejRun=null;ejFail=true;ejSay("英語の自動の訳を作れませんでした("+e.message+")。簡易の訳で出します。画面を読み込み直すと、もう一度試します。","error");});
+  return ejRun;}
+function engSoon(){clearTimeout(ejTimer);ejTimer=setTimeout(engJob,1600);}
+/* 公開の前に、訳が終わるのを待つ */
+function engReady(then){if(ejFail||!ejRun&&!RMStore.enMissing(RMStore.load()).need.length){then();return;}say("英語の訳を仕上げています。終わると確認画面が開きます。");engJob().then(function(){say("");then();});}
 /* ルールの下に出す英語。日本語を直すと訳し直す。手で直した英語は、日本語が変わらない間だけ使う */
-function engBox(r,ta,rid){var how=el("p",{className:"r-note"}),out=el("p",{className:"en-out"}),edit=el("textarea",{id:rid+"e",rows:3,hidden:true}),bt=el("button",{className:"btn",type:"button",text:"英語を直す"}),re=el("button",{className:"btn",type:"button",text:"自動の訳に戻す"}),timer;
+function engBox(r,ta,rid){var how=el("p",{className:"r-note"}),out=el("p",{className:"en-out"}),edit=el("textarea",{id:rid+"e",rows:3,hidden:true}),bt=el("button",{className:"btn",type:"button",text:"英語を直す"}),re=el("button",{className:"btn",type:"button",text:"自動の訳に戻す"}),yes=el("button",{className:"btn",type:"button",text:"この訳で出す"}),timer;
   out.lang=edit.lang="en";edit.setAttribute("aria-label",r.id+" の英語");
   function show(){var e=r.text.trim()?RMStore.enText(r):{text:"",how:"empty"};
-    how.textContent={official:"英語(運営の訳)",manual:"英語(手で直したもの)",auto:"英語(自動の訳)",empty:"英語: 本文を書くと、ここに自動の訳が出ます。"}[e.how]||"英語: 自動では訳せませんでした。このままだと英語のページにも日本語で出ます。短い文に分けるか、「英語を直す」で書いてください。";
-    how.classList.toggle("en-ng",e.how==="");out.textContent=e.text;out.hidden=!e.text||!edit.hidden;bt.hidden=e.how==="empty"||!edit.hidden;re.hidden=!r.en;return e;}
+    how.textContent={official:"英語(運営の訳)",manual:"英語(手で直したもの)",auto:"英語(自動の訳)",empty:"英語: 本文を書くと、ここに自動の訳が出ます。"}[e.how]||(e.draft?"英語: この訳は意味がずれているかもしれないので、英語のページには日本語で出します。合っていれば「この訳で出す」、違えば「英語を直す」を押してください。(気になる点: "+e.why+")":ejFail?"英語: 訳せませんでした。英語のページにも日本語で出ます。「英語を直す」で書けます。":"英語: 訳しています…");
+    how.classList.toggle("en-ng",e.how===""&&(!!e.draft||ejFail));out.textContent=e.text||e.draft||"";out.hidden=!(e.text||e.draft)||!edit.hidden;bt.hidden=e.how==="empty"||!edit.hidden;re.hidden=!r.en;yes.hidden=!e.draft||!!e.text||!edit.hidden;return e;}
+  yes.addEventListener("click",function(){var e=RMStore.enText(r);if(!e.draft)return;r.en={ja:r.text,text:e.draft};show();changed();});
   ta.addEventListener("input",function(){if(r.en){delete r.en;}edit.hidden=true;clearTimeout(timer);timer=setTimeout(show,250);});
-  bt.addEventListener("click",function(){edit.value=show().text;edit.hidden=false;show();edit.focus();});
+  bt.addEventListener("click",function(){var e0=show();edit.value=e0.text||e0.draft||"";edit.hidden=false;show();edit.focus();});
   edit.addEventListener("input",function(){var v=edit.value.trim();if(v)r.en={ja:r.text,text:v};else delete r.en;show();changed();});
   re.addEventListener("click",function(){delete r.en;edit.hidden=true;show();changed();});
-  show();return el("div",{className:"en-box"},[how,out,edit,el("div",{className:"en-ops"},[bt,re])]);}
+  engShow.push(function(){if(!out.isConnected)return false;show();return true;});show();return el("div",{className:"en-box"},[how,out,edit,el("div",{className:"en-ops"},[yes,bt,re])]);}
 function cleanCopy(o){var c=clone(o);c.groups.forEach(function(g){g.rules.forEach(function(r){delete r._new;});});return c;}
-function changed(structural){if(structural)renderEditor();histPage[structural?"commit":"record"]();autosave();crumbs();}
+function changed(structural){engSoon();if(structural)renderEditor();histPage[structural?"commit":"record"]();autosave();crumbs();}
 ["c-title","c-sub","c-desc"].forEach(function(id){$(id).addEventListener("input",function(){if(!ed)return;ed[{"c-title":"title","c-sub":"subtitle","c-desc":"desc"}[id]]=$(id).value;changed();});});
 $("g-add").addEventListener("click",function(){if(!guard()||!ed)return;ed.groups.push({title:"新しい見出し",rules:[],sectionKey:newSec()});changed(true);var bs=document.querySelectorAll(".g-box input[type=text]");if(bs.length)bs[bs.length-1].select();});
 $("c-cat").addEventListener("change",function(){if(!ed)return;ed.cat=$("c-cat").value;changed();});
 histPage=new Hist(function(){return ed;},function(s){ed=s;renderEditor();autosave();crumbs();});
 function pstate(){var c=chapterOf(RMStore.load(),cur);$("pstate").textContent=c.off?"まだサイトに出ていない章です。「公開する」を押すと、サイトに出ます。":c.draft?"下書きがあります(まだ公開していません)。":"いまの内容が公開中です。公開: "+c.at;}
 function openPage(id){if(!guard())return;flushDraft();cur=id;var c=chapterOf(RMStore.load(),id);
-  $("eng-note").textContent="英語版は、日本語を書くと自動で訳します。訳は各ルールの下に出ます。変だと思ったら「英語を直す」で書き換えられます。訳せなかったルールは、英語のページでも日本語のまま出ます。";
+  $("eng-note").textContent="英語版は、日本語を書くと自動で訳します。訳は各ルールの下に出ます。変だと思ったら「英語を直す」で書き換えられます。確かめが必要な訳は赤い字で知らせ、直すまで英語のページには日本語のまま出します。";
   $("p-discard").hidden=!!c.off;$("h-remove").textContent=c.off&&!c.history.length?"この章を消す":"この章をサイトから外す";$("ch-remove").textContent=$("h-remove").textContent;$("ch-remove").hidden=$("h-remove").hidden=$("remove-help").hidden=!!(c.off&&c.history.length);
   $("remove-help").textContent=c.off?"まだ公開していない章なので、書いた内容ごと消えます。元に戻せません。":"公開前の確認画面が開きます。外した章は消えずに残り、あとから元に戻せます。";ed=clone(c.draft||c.pub);$("editor-wrap").hidden=false;
   $("p-note").value="";$("p-type").value="rule";$("p-post").checked=true;renderEditor();buildPick();pstate();buildHistory();histPage.reset();crumbs();$("c-title").focus();}
@@ -191,10 +211,11 @@ $("p-preview").addEventListener("click",function(){if(!guard()||!cur)return;clea
 function autoEntry(fresh){if(!$("p-post").checked)return null;var note=$("p-note").value.trim(),day=RMStore.today();
   return {id:"auto-"+cur+"-"+day,date:day,kind:$("p-type").value,title:{ja:note||("「"+ed.title.trim()+(fresh?"」の章を追加しました":"」を更新しました"))},summary:{ja:""},links:["#/c/"+cur],auto:true};}
 function withAuto(list,entry){var out=list.filter(function(u){return !(entry&&u.id===entry.id);});if(entry)out.unshift(entry);return out.sort(function(a,b){return b.date.localeCompare(a.date);}).slice(0,200);}
-$("p-publish").addEventListener("click",function(){if(!guard()||!cur)return;var p=problems();if(p){say(p);return;}clearTimeout(saveT);saveDraft(true);
+$("p-publish").addEventListener("click",function(){if(!guard()||!cur)return;var p=problems();if(p){say(p);return;}clearTimeout(saveT);saveDraft(true);engReady(publishCheck);});
+function publishCheck(){if(!cur)return;
   var d=RMStore.load(),fresh=!!chapterOf(d,cur).off,entry=autoEntry(fresh);d.draftNews=withAuto(d.news,entry);RMStore.save(d);
   openConfirm({title:"公開前の確認: 「"+ed.title.trim()+"」",after:"index.html?preview=1#/c/"+cur,before:fresh?null:"index.html#/c/"+cur,top:entry?"index.html?preview=1#/#h-new":null,ok:"この内容で公開する",
-    onOk:function(){doPublish(entry);},onCancel:function(){var e=RMStore.load();delete e.draftNews;RMStore.save(e);}});});
+    onOk:function(){doPublish(entry);},onCancel:function(){var e=RMStore.load();delete e.draftNews;RMStore.save(e);}});}
 function doPublish(entry){if(!guard()||!cur)return;var p=problems();if(p){say(p);return;}
   var d=RMStore.load(),c=chapterOf(d,cur),data=cleanCopy(ed);data.title=data.title.trim();
   if(c.pub.groups.length)c.history.unshift({data:c.pub,at:c.at});delete c.off;c.history=c.history.slice(0,20);c.pub=data;c.at=RMStore.now();c.draft=null;c.editedAt=c.at;
@@ -259,7 +280,7 @@ $("b-export").addEventListener("click",function(){if(!guard())return;flushDraft(
 $("b-file").addEventListener("change",function(){if(!guard())return;var f=this.files[0],inp=this;if(!f)return;var r=new FileReader();r.onload=function(){try{RMStore.importJSON(r.result);cur=null;ed=null;$("editor-wrap").hidden=true;buildAll();say("ファイルの内容に戻しました。");}catch(e){say("このファイルは読み込めませんでした。この画面で書き出したファイルを選んでください。");}inp.value="";};r.readAsText(f);});
 armed($("b-reset"),"本当に最初に戻す",function(){if(!guard())return;clearTimeout(saveT);saveT=null;RMStore.reset().then(function(){cur=null;ed=null;$("editor-wrap").hidden=true;buildAll();say("最初の状態に戻しました。");},function(e){say("戻せませんでした: "+e.message);});});
 
-function buildAll(){buildNews();buildPick();buildTop();stepUi();}
+function buildAll(){engSoon();buildNews();buildPick();buildTop();stepUi();}
 window.addEventListener("beforeunload",flushDraft);
 RMStore.ready.then(function(server){
   if(server){$("proto").textContent="入力した内容はサーバーに保存されます。公開するまでは、管理者だけが見られる下書きです。";$("demo-hint").hidden=true;

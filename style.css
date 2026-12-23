@@ -241,3 +241,4 @@ dialog img{display:block;max-width:100%;max-height:74vh;margin:auto}
 .offline-bar{margin:0;padding:12px 16px;background:#fff1e8;font-weight:500;font-size:14px;text-align:center}
 
 .auto{margin-top:8px;font-size:14px;line-height:1.7;color:var(--soft);overflow-wrap:anywhere}
+.nmt{margin-top:24px}.nmt .btn{margin:0}

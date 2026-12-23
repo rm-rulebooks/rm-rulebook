@@ -23,7 +23,7 @@ var T={
   updates:"更新履歴",updatesLead:"ルールとサイトの変更点です。新しいものが上にあります。",all:"すべて",related:"関係する箇所",
   nextTw:"次のシマトリ",twRules:"開催回のルールを見る",twTitle:"開催回ごとのルール",twPast:"終わった回",twNone:"予定されている回はありません。",
   colCrime:"犯罪",colReq:"必要なPD",colCrim:"犯罪側の上限",colPd:"PD対応の上限",colFine:"罪状",colAmt:"罰金額",
-  auto:"",noEn:"",orig:"",foot:"12月16日に公開された内容(327項目)をもとにした試作サイトです。正式なルールは運営の発表を確認してください。",admin:"管理者ログイン",
+  nmt:"",auto:"",noEn:"",orig:"",foot:"12月16日に公開された内容(327項目)をもとにした試作サイトです。正式なルールは運営の発表を確認してください。",admin:"管理者ログイン",
   preview:"公開前のプレビューです(管理者だけに表示されています)。まだサイトには出ていません。",pick:"章を選ぶ",zoom:"閉じる",
   scenesList:[["初めて参加する前に","#/c/01","サーバールール"],["犯罪に参加する前に","#/c/03","犯罪ルール"],["強盗の人数を確かめる","#/c/06","PD・犯罪者参加人数"],["補填を申請するとき","#/c/05","補填・その他"],["罰金額を調べる","#/c/09/sec-09-06","PDルール"],["仕事を選ぶ・就職する","#/c/02","職業・市民区分"]],
   wd:["日","月","火","水","木","金","土"]},
@@ -39,7 +39,7 @@ var T={
   updates:"Updates",updatesLead:"Changes to the rules and this site, newest first.",all:"All",related:"Related sections",
   nextTw:"Next Territory War",twRules:"See session rules",twTitle:"Rules for each session",twPast:"Past sessions",twNone:"No sessions scheduled.",
   colCrime:"Crime",colReq:"PD required",colCrim:"Criminal cap",colPd:"PD cap",colFine:"Offense",colAmt:"Fine",
-  stale:"Some rules in this chapter were translated automatically. If anything is unclear, the Japanese text decides.",auto:"Automatic translation. Japanese original:",noEn:"No English version yet. Please ask staff if you need help with this rule.",
+  stale:"Some rules in this chapter were translated automatically. If anything is unclear, the Japanese text decides.",auto:"Automatic translation. Japanese original:",nmt:"Translate the Japanese rules here (about 50 MB, first time only)",noEn:"No checked English translation yet. Please ask staff if you need help with this rule.",
   foot:"Prototype based on the rules published on Dec 16 (327 rules). Check official announcements for the final rules.",admin:"Admin login",
   preview:"Preview for admins only. Not published yet.",pick:"Choose a chapter",zoom:"Close",
   scenesList:[["Before you first join","#/c/01","Server Rules"],["Before taking part in a crime","#/c/03","Crime Rules"],["Check robbery headcounts","#/c/06","PD & Criminal Participant Limits"],["Applying for compensation","#/c/05","Compensation & Other"],["Look up fines","#/c/09/sec-09-06","PD Rules"],["Choosing a job","#/c/02","Jobs & Citizen Status"]],
@@ -148,7 +148,7 @@ function chapterPage(id){var c=chap(id);if(!c)return notFound();var i=V.chapters
     return '<section class="grp" id="'+esc(g.sectionKey)+'" aria-labelledby="h-'+esc(g.sectionKey)+'"><h2 id="h-'+esc(g.sectionKey)+'">'+esc(g.title)+"</h2>"+inner+"</section>";}).join("");
   var nav='<nav class="pn" aria-label="'+t("prev")+" / "+t("next")+'">'+(pv?'<a href="#/c/'+pv.id+'"><small>'+t("prev")+"</small>"+esc(pv.title)+"</a>":"<span></span>")+(nx?'<a class="next" href="#/c/'+nx.id+'"><small>'+t("next")+"</small>"+esc(nx.title)+"</a>":"")+"</nav>";
   return head(esc(c.title),esc(c.desc||"")+t("cnt")(ruleCount(c)),[[t("home"),"#/"],[t("chapters"),"#/rules"],[c.title]],{img:photo(id),sub:esc((c.subtitle||"").replace(/\s*[｜|]\s*/g," ｜ ").trim()),more:pick})+
-    (c.stale||c.jaOnly?'<p class="stale" role="note"><span class="in">'+t(c.jaOnly?"jaOnly":"stale")+"</span></p>":"")+'<div class="in doc">'+toc+'<div class="groups">'+body+nav+"</div></div>";}
+    (c.stale||c.jaOnly?'<p class="stale" role="note"><span class="in">'+t(c.jaOnly?"jaOnly":"stale")+"</span></p>"+(lang==="en"&&c.groups.some(function(g){return g.rules.some(function(r){return r.noEn;});})?'<div class="in"><button type="button" class="btn nmt" data-nmt="1">'+t("nmt")+'</button><p class="auto" id="nmt-st" role="status"></p></div>':""):"")+'<div class="in doc">'+toc+'<div class="groups">'+body+nav+"</div></div>";}
 
 function searchPage(q){q=(q||"").trim();var cr=[[t("home"),"#/"],[t("search")]];
   if(!q)return head(t("search"),t("searchHint")(total()),cr);
@@ -202,6 +202,9 @@ var qt;qIn.addEventListener("input",function(){clearTimeout(qt);qt=setTimeout(fu
   if(/^#\/search/.test(location.hash))history.replaceState(null,"",u);else history.pushState(null,"",u);route();},200);});
 qIn.addEventListener("keydown",function(e){if(e.key==="Enter"){clearTimeout(qt);var v=qIn.value.trim();location.hash="#/search"+(v?"?q="+encodeURIComponent(v):"");menu(false);qIn.blur();}});
 main.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+  if(b.dataset.nmt){b.disabled=true;var st=$("nmt-st"),d=RMStore.load(),list=RMStore.enMissing(d,true).need,left=0;st.textContent="Loading… 0%";
+    RMNmt.load(function(p){st.textContent="Loading… "+p+"%";}).then(function(){return list.reduce(function(p,ja,i){return p.then(function(){st.textContent="Translating "+(i+1)+" / "+list.length;return RMNmt.text(ja);}).then(function(r){if(r.bad)left++;else RMStore.addLocal(ja,r.e);});},Promise.resolve());})
+      .then(function(){var y=window.scrollY;route();window.scrollTo(0,y);var x=$("nmt-st");if(x){x.textContent="Some rules could not be translated reliably, so they stay in Japanese.";x.previousSibling.hidden=true;}},function(){b.disabled=false;st.textContent="Translation is not available in this browser.";});return;}
   if(b.dataset.copy){var url=location.href.split("#")[0]+"#/r/"+b.dataset.copy;
     (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast(t("copied")+": "+b.dataset.copy);},function(){toast(t("copyFail"));});}
   else if(b.dataset.slide)showSlide(Number(b.dataset.slide),true);
