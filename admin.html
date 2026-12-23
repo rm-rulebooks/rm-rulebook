@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>管理画面 | RM サーバールール</title><meta name="claude:search" content="RMサーバーのルール集の管理画面(試作)。お知らせ、各章のルール、トップの文章を下書きし、公開前に見比べてから公開する。">
+<link rel="icon" href="images/logo.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap"><link rel="stylesheet" href="admin.css"></head>
+<body>
+<header class="bar"><a class="brand" href="index.html">RM サーバールール <span>管理画面</span></a>
+<span class="grow"></span><a class="btn ghost" href="index.html" target="_blank" rel="noopener">サイトを見る</a>
+<button class="btn ghost" id="logout" hidden>ログアウト</button></header>
+<nav class="crumb-bar" aria-label="パンくずリスト"><ol class="crumbs" id="admin-crumb"></ol></nav>
+<p class="proto" id="proto">試作品です。入力した内容は、このブラウザの中にだけ保存されます(ほかの人には見えません)。本番では、サーバー側で管理者だけに限る仕組みが別に必要です。</p>
+
+<main>
+<section id="login" aria-labelledby="h-login" hidden>
+  <h1 id="h-login">管理者ログイン</h1>
+  <form id="login-form">
+    <label for="pw">パスワード</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">ログインする</button>
+    <p class="err" id="login-err" role="alert" hidden>パスワードが違います。もう一度入れてください。</p>
+    <p class="hint" id="demo-hint">試作用のパスワード: <code id="demo-pw"></code></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <div class="published" id="published" role="status" hidden><p id="pub-msg"></p><a class="btn" id="pub-link" href="#" target="_blank" rel="noopener">公開されたページを見る</a><button class="btn ghost" id="pub-close" type="button">閉じる</button></div>
+  <nav class="tabs" aria-label="編集する内容">
+    <button data-tab="news" aria-pressed="true">お知らせ</button>
+    <button data-tab="pages" aria-pressed="false">ルールの章</button>
+    <button data-tab="top" aria-pressed="false">トップの文章</button>
+    <button data-tab="backup" aria-pressed="false">バックアップ</button>
+  </nav>
+  <div class="stepbar" id="stepbar" hidden><button class="btn" id="st-undo" type="button">← 1つ戻す</button><button class="btn" id="st-redo" type="button">1つ進める →</button><span id="st-count"></span></div>
+  <p class="status" id="status" role="status" aria-live="polite"></p><p class="sync" id="sync" aria-live="off"></p>
+
+  <section id="tab-news" class="panel">
+    <h1>お知らせ(更新履歴)</h1>
+    <p class="help">トップの「最近の更新」と、更新履歴のページに出る一覧です。ルールの章を公開すると、ここに自動で1件ふえます(「自動」の印)。新しい日付が上に並び、トップには5件まで出ます。</p>
+    <div id="news-list"></div>
+    <div class="row-actions"><button class="btn" id="news-add" type="button">お知らせを1件ふやす</button><button class="btn primary" id="news-save" type="button">保存して公開する</button></div>
+  </section>
+
+  <section id="tab-pages" class="panel" hidden>
+    <h1>ルールの章</h1>
+    <p class="help">編集する章を選んでください。書いた内容は自動で「下書き」に保存され、「公開する」を押すまでサイトには出ません。ルールの番号(RM-01-001 など)は自動で付き、消したルールの番号は二度と使いません。</p>
+    <div class="pagepick" id="pagepick" role="group" aria-label="章を選ぶ"></div>
+    <div class="row-actions"><button class="btn" id="ch-add" type="button">章を1つ足す</button><button class="btn" id="ch-sort" type="button" aria-expanded="false" aria-controls="sort-box">章の並び順を変える</button></div>
+    <section class="sort-box" id="sort-box" aria-labelledby="h-sort" hidden>
+      <h2 id="h-sort">章の並び順</h2>
+      <p class="help">「上へ」「下へ」で動かし、最後に「並び順を確認して公開する」を押してください。トップでは、同じ分け方の中でこの順に並びます。</p>
+      <ol id="sort-list" class="sort-list"></ol>
+      <div class="row-actions"><button class="btn primary" id="sort-ok" type="button">並び順を確認して公開する</button><button class="btn" id="sort-no" type="button">変えずに閉じる</button></div>
+    </section>
+    <section class="sort-box" id="gone-box" aria-labelledby="h-gone" hidden><h2 id="h-gone">サイトから外した章</h2><ul id="gone-list" class="history"></ul></section>
+    <div id="editor-wrap" hidden>
+      <div class="chmeta">
+        <div class="wide"><label for="c-title">章の題名</label><input id="c-title" type="text"></div>
+        <div><label for="c-sub">対象(題名の上に小さく出る)</label><input id="c-sub" type="text"></div>
+        <div><label for="c-desc">ひとことの説明(トップの一覧に出る)</label><input id="c-desc" type="text"></div>
+        <div><label for="c-cat">トップでの分け方</label><select id="c-cat"><option value="all">みんなが読むルール</option><option value="crime">犯罪とギャングのルール</option><option value="job">仕事ごとのルール</option><option value="other">そのほかのルール</option></select></div>
+      </div>
+      <p class="eng" id="eng-note"></p>
+      <div id="groups"></div>
+      <div class="row-actions"><button class="btn" id="g-add" type="button">見出しを1つ足す</button></div>
+      <p class="pstate" id="pstate"></p>
+      <fieldset class="autoup"><legend>トップの「最近の更新」(公開すると自動で載ります)</legend>
+        <label class="chk"><input type="checkbox" id="p-post" checked> 公開したら「最近の更新」に載せる(誤字の直しなど、載せたくないときは外す)</label>
+        <label for="p-type">種類</label><select id="p-type"><option value="rule">ルール変更</option><option value="clarification">文章・案内</option><option value="site">サイト改善</option></select>
+        <label for="p-note">更新の一言(空なら「「○○」を更新しました」と入ります)</label><input id="p-note" type="text" placeholder="例: 犯罪禁止時間の説明を追加">
+      </fieldset>
+      <div class="row-actions">
+        <button class="btn" id="p-save" type="button">下書きを保存する</button>
+        <button class="btn" id="p-preview" type="button">公開前の見た目を確認する</button>
+        <button class="btn primary" id="p-publish" type="button">公開する</button>
+        <button class="btn ghost" id="p-discard" type="button">下書きを捨てて、公開中の内容に戻す</button>
+      </div>
+      <h2>過去の公開内容(元に戻せます)</h2>
+      <ul id="history" class="history"></ul>
+      <h2 id="h-remove"></h2>
+      <p class="help" id="remove-help"></p>
+      <div class="row-actions"><button class="btn danger" id="ch-remove" type="button"></button></div>
+    </div>
+  </section>
+
+  <section id="tab-top" class="panel" hidden>
+    <h1>トップページの文章</h1>
+    <label for="t-h1">いちばん大きい見出し</label><input id="t-h1" type="text">
+    <label for="t-lead">見出しの下の説明</label><textarea id="t-lead" rows="5"></textarea>
+    <label for="t-must">目立たせるリンクの文</label><input id="t-must" type="text">
+    <label for="t-href">目立たせるリンクの行き先</label><select id="t-href"></select>
+    <div class="row-actions"><button class="btn primary" id="top-save" type="button">保存して公開する</button></div>
+  </section>
+
+  <section id="tab-backup" class="panel" hidden>
+    <h1>バックアップ</h1>
+    <p class="help">この画面の内容は、このブラウザにだけ保存されています。ときどき書き出して、ファイルで保管してください。</p>
+    <div class="row-actions"><button class="btn" id="b-export" type="button">内容をファイルに書き出す</button></div>
+    <label for="b-file">書き出したファイルから戻す</label><input id="b-file" type="file" accept="application/json,.json">
+    <h2>最初の状態に戻す</h2>
+    <p class="help" id="b-reset-help">すべての編集が消え、12月16日に公開された内容に戻ります。</p>
+    <div class="row-actions"><button class="btn danger" id="b-reset" type="button">最初の状態に戻す</button></div>
+  </section>
+</div>
+</main>
+<div id="confirm" class="overlay" role="dialog" aria-modal="true" aria-labelledby="cf-title" hidden>
+  <div class="ov-head"><div class="ov-title"><ol class="crumbs" id="cf-crumb" aria-label="パンくずリスト"></ol><h2 id="cf-title" tabindex="-1"></h2></div>
+    <div class="seg" role="group" aria-label="見比べる"><button type="button" id="cf-after" aria-pressed="true">編集後(公開するとこうなる)</button><button type="button" id="cf-before" aria-pressed="false">いまの公開中</button><button type="button" id="cf-top" aria-pressed="false" hidden>トップの更新欄</button></div>
+    <div class="seg" role="group" aria-label="画面の幅"><button type="button" id="cf-pc" aria-pressed="true">パソコン</button><button type="button" id="cf-sp" aria-pressed="false">スマホ</button></div></div>
+  <div class="ov-body"><iframe id="cf-frame" title="プレビュー"></iframe></div>
+  <div class="ov-foot"><button class="btn ghost" id="cf-cancel" type="button">編集に戻る</button><button class="btn primary" id="cf-ok" type="button">この内容で公開する</button></div>
+</div>
+<script src="data/seed.js"></script><script src="icons.js"></script><script src="config.js"></script><script src="store.js"></script><script src="admin.js"></script>
+</body></html>
