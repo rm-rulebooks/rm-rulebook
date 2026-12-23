@@ -11,7 +11,8 @@ var main=$("main"),qIn=$("q");
 var PREVIEW=new URLSearchParams(location.search).get("preview")==="1";
 var lang=RMStore.lang(),V;
 var T={
- ja:{groups:[["all","みんなが読むルール"],["crime","犯罪とギャングのルール"],["job","仕事ごとのルール"],["other","そのほかのルール"]],jaOnly:"",offline:"最新の内容を読み込めませんでした。前に読み込んだ内容を表示しています。",
+ ja:{sideL:"RM サーバールール",sideR:function(c,n){return "全"+c+"章 "+n+"項目";},say:["ルールは","。","最後に変わったのは","次のシマトリは"],sayCnt:function(c,n){return "全"+c+"章、"+n+"項目";},asList:"見出しまで一覧で見る",
+  groups:[["all","みんなが読むルール"],["crime","犯罪とギャングのルール"],["job","仕事ごとのルール"],["other","そのほかのルール"]],jaOnly:"",offline:"最新の内容を読み込めませんでした。前に読み込んだ内容を表示しています。",
   chUnit:"章",updated:"最終更新",scenesLead:"いまの状況に近いものを選ぶと、読むルールへ進みます。",endTitle:"参加する前に、まずここから",endLead:"サーバールールは、参加する人全員が読む基本のルールです。",slide:function(n){return n+"枚目の写真を見る";},pause:"写真の切り替えを止める",play:"写真の切り替えを再開する",
   home:"トップ",menu:"メニュー",close:"閉じる",searchShort:"ルールを検索",navs:[["ルール一覧","#/rules"],["参加人数","#/c/06"],["補填の申請","#/c/05"],["はじめての方へ","#/c/01"],["更新履歴","#/updates"]],
   latest:"最新の更新",readLatest:"更新の中身を読む",firstNote:"参加する前に全員が読むルール",read:function(x){return x+"を読む";},cnt:function(n){return "(全"+n+"項目)";},unit:"項目",rulesLead:function(c,n){return "全"+c+"章、"+n+"項目です。";},
@@ -27,7 +28,8 @@ var T={
   preview:"公開前のプレビューです(管理者だけに表示されています)。まだサイトには出ていません。",pick:"章を選ぶ",zoom:"閉じる",
   scenesList:[["初めて参加する前に","#/c/01","サーバールール"],["犯罪に参加する前に","#/c/03","犯罪ルール"],["強盗の人数を確かめる","#/c/06","PD・犯罪者参加人数"],["補填を申請するとき","#/c/05","補填・その他"],["罰金額を調べる","#/c/09/sec-09-06","PDルール"],["仕事を選ぶ・就職する","#/c/02","職業・市民区分"]],
   wd:["日","月","火","水","木","金","土"]},
- en:{groups:[["all","For everyone"],["crime","Crime and gangs"],["job","Rules by job"],["other","Other rules"]],jaOnly:"This chapter was translated automatically. If anything is unclear, the Japanese text decides.",offline:"Could not load the latest version. Showing an earlier copy.",
+ en:{sideL:"RM Server Rules",sideR:function(c,n){return c+" chapters, "+n+" rules";},say:["The book has ",".","Last changed on ","The next Territory War is "],sayCnt:function(c,n){return c+" chapters and "+n+" rules";},asList:"See every heading",
+  groups:[["all","For everyone"],["crime","Crime and gangs"],["job","Rules by job"],["other","Other rules"]],jaOnly:"This chapter was translated automatically. If anything is unclear, the Japanese text decides.",offline:"Could not load the latest version. Showing an earlier copy.",
   chUnit:"chapters",updated:"Last updated",scenesLead:"Pick the situation closest to yours to go to the rules you need.",endTitle:"Start here before you join",endLead:"The Server Rules are the basics that everyone reads.",slide:function(n){return "Show photo "+n;},pause:"Pause the photos",play:"Resume the photos",
   home:"Home",menu:"Menu",close:"Close",searchShort:"Search rules",navs:[["All rules","#/rules"],["Headcounts","#/c/06"],["Compensation","#/c/05"],["New here","#/c/01"],["Updates","#/updates"]],
   latest:"Latest update",readLatest:"Read the update",firstNote:"Everyone reads this before joining",read:function(x){return "Read "+x;},cnt:function(n){return " ("+n+" rules)";},unit:"rules",rulesLead:function(c,n){return c+" chapters, "+n+" rules.";},
@@ -102,44 +104,84 @@ function twBlock(){var up=twUpcoming(),n=Date.now(),past=V.territory.filter(func
 function crumbs(items){return '<nav class="crumb-bar" aria-label="'+(lang==="ja"?"パンくずリスト":"Breadcrumb")+'"><ol class="crumbs">'+items.map(function(it,i){
   return i===items.length-1?'<li aria-current="page">'+esc(it[0])+"</li>":'<li><a href="'+esc(it[1])+'">'+esc(it[0])+"</a></li>";}).join("")+"</ol></nav>";}
 
-/* ロゴの波。帯の境目に使う */
-var WAVE='<svg class="wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 62C160 10 320 10 480 62s320 52 480 0 320-52 480 0v58H0z"/></svg>';
-/* 章ごとの写真。images/photos/ の同じ名前のファイルを入れ替えると変わる */
-var PHOTO={"01":"stage","02":"stage","12":"cafe"};
-function photo(id){return "images/photos/"+(PHOTO[id]||"sunset")+".jpg";}
+/* 章ごとの写真。images/gta/ の同じ名前のファイルを入れ替えると変わる。あとから足した章は NEXT を順に使う */
+var PHOTO={"01":"01","02":"02","03":"03","04":"04","05":"05","06":"06","07":"07","08":"08","09":"09","10":"10","11":"11","12":"12"},NEXT=["01","07","12"];
+function photo(id){return "images/gta/"+(PHOTO[id]||NEXT[Number(id)%NEXT.length])+".jpg";}
+var CALM=window.matchMedia("(prefers-reduced-motion:reduce)").matches;
 function total(){return V.chapters.reduce(function(n,c){return n+ruleCount(c);},0);}
-function head(title,lead,items,o){o=o||{};return '<header class="chead'+(o.img?" hasimg":"")+'"><div class="in">'+crumbs(items)+(o.sub?'<p class="csub">'+o.sub+"</p>":"")+"<h1><span>"+title+"</span>"+'</h1><p class="clead"'+(o.live?' role="status"':"")+">"+lead+"</p>"+(o.more||"")+"</div>"+(o.img?'<div class="cimg"><img src="'+o.img+'" alt=""></div>':"")+WAVE+"</header>";}
-/* 冒頭で切り替わる写真 */
-var HERO=["sunset","rip","cafe","aether"],slideNo=0,slideTimer=null,slideOn=!window.matchMedia("(prefers-reduced-motion:reduce)").matches;
-function showSlide(n,byHand){slideNo=n%HERO.length;document.querySelectorAll(".shot img").forEach(function(im,i){im.classList.toggle("on",i===slideNo);});
-  document.querySelectorAll("[data-slide]").forEach(function(b,i){b.setAttribute("aria-pressed",i===slideNo?"true":"false");});if(byHand)playSlides(false);}
-function playSlides(on){slideOn=on;clearInterval(slideTimer);var b=document.querySelector("[data-play]");if(!b)return;
-  b.dataset.play=on?"off":"on";b.setAttribute("aria-label",t(on?"pause":"play"));if(on)slideTimer=setInterval(function(){if(!document.hidden)showSlide(slideNo+1);},6000);}
-function slides(){clearInterval(slideTimer);if(document.querySelector(".shot")){showSlide(slideNo);playSlides(slideOn);}}
+function num(i){return (i<9?"0":"")+(i+1);}
+function head(title,lead,items,o){o=o||{};return '<header class="chead'+(o.img?" hasimg":"")+'"><div class="in"><div class="ctx">'+crumbs(items)+(o.no?'<p class="cno" aria-hidden="true">'+o.no+"</p>":"")+"<h1>"+title+"</h1>"+(o.en?'<p class="cen" lang="en">'+o.en+"</p>":"")+(o.sub?'<p class="csub">'+o.sub+"</p>":"")+'<p class="clead"'+(o.live?' role="status"':"")+">"+lead+"</p>"+(o.more||"")+"</div>"+(o.img?'<div class="cimg"><img src="'+o.img+'" alt=""></div>':"")+"</div></header>";}
 /* 章をまとまりに分ける(分け方は管理画面で章ごとに選ぶ) */
 function chapterGroups(){return t("groups").map(function(g){return [g[1],V.chapters.filter(function(c){return c.cat===g[0];})];}).filter(function(g){return g[1].length;});}
 /* 章への行き先のうち、その章がサイトにあるものだけ残す */
 function hasChap(h){var m=/^#\/c\/(\d\d)/.exec(h);return !m||!!chap(m[1]);}
-function home(){var s=V.site,up=twUpcoming()[0],n=V.news[0],K=lang==="ja"?RMStore.KINDS:RMStore.KINDS_EN;
-  var lines=lang==="ja"?s.h1.split(/(?<=、)(?=.)/):[s.h1];
-  var h='<section class="hero"><div class="moon"></div><div class="shot">'+HERO.map(function(x,i){return '<img src="images/photos/'+x+'.jpg" alt=""'+(i===slideNo?' class="on"':"")+">";}).join("")+"</div>"+WAVE+
-    '<div class="in"><div class="htx"><h1'+(s.h1.length>(lang==="ja"?18:30)?' class="long"':"")+">"+lines.map(function(x){return '<span class="mk">'+esc(x)+"</span>";}).join("<br>")+'</h1><p class="lead">'+esc(s.lead)+"</p>"+(hasChap(s.mustHref)?'<a class="btn must" href="'+esc(s.mustHref)+'">'+esc(s.mustText)+"</a>":"")+"</div>"+
-    '<div class="dots">'+HERO.map(function(x,i){return '<button type="button" data-slide="'+i+'" aria-label="'+t("slide")(i+1)+'"></button>';}).join("")+'<button type="button" class="play" data-play="off"></button></div></div></section>';
-  h+='<div class="facts"><dl class="in"><div><dt>'+t("chapters")+"</dt><dd><b>"+V.chapters.length+"</b>"+t("chUnit")+" <b>"+total()+"</b>"+t("unit")+"</dd></div>"+
-    (n?'<div class="hotf"><dt>'+t("updated")+"</dt><dd><b>"+esc(n.date.slice(5).replace("-","."))+"</b></dd></div>":"")+
-    (up?'<div><dt>'+t("nextTw")+'</dt><dd class="tw1">'+esc(twWhen(up))+"</dd></div>":"")+"</dl></div>";
-  h+='<section class="ways" aria-labelledby="h-way"><div class="in"><div class="wtx"><h2 class="ttl" id="h-way"><span class="mk">'+t("scenes")+"</span></h2><p>"+t("scenesLead")+'</p></div><div class="ring"><div class="rmark">'+RMIcons.logo+"</div><ul>"+
-    t("scenesList").filter(function(x){return hasChap(x[1]);}).map(function(x){return '<li><a href="'+x[1]+'">'+RMIcons.icon(x[1].slice(4,6))+"<b>"+esc(x[0])+"</b></a></li>";}).join("")+"</ul></div></div></section>";
-  h+='<section class="in fresh" aria-labelledby="h-new"><div><h2 class="ttl" id="h-new"><span class="mk">'+t("news")+'</span></h2><a class="btn line" href="#/updates">'+t("allNews")+"</a></div><ul>"+
-    V.news.slice(0,4).map(function(x){return '<li><a class="arr" href="#/updates/'+esc(x.id)+'"><time datetime="'+esc(x.date)+'">'+esc(x.date.replace(/-/g,"."))+'</time><i class="tag">'+esc(K[x.kind]||x.kind)+"</i><b>"+esc(x.title[lang]||x.title.ja)+"</b></a></li>";}).join("")+"</ul></section>";
-  h+='<section class="book" aria-labelledby="h-cat">'+WAVE+'<div class="moon"></div><div class="in"><h2 class="ttl" id="h-cat"><span class="mk">'+t("chapters")+'</span></h2><div class="panel">'+chapterGroups().map(function(g,i){
-    return '<h3 id="g-'+i+'">'+esc(g[0])+'</h3><ul aria-labelledby="g-'+i+'">'+g[1].map(function(c,k){return '<li><a class="arr" href="#/c/'+c.id+'">'+(!i&&!k?'<img src="'+photo(c.id)+'" alt="">':'<span class="pic">'+RMIcons.icon(c.id)+"</span>")+
-      "<div><b>"+esc(c.title)+"</b><small>"+esc(c.desc||c.subtitle||"")+"</small></div></a></li>";}).join("")+"</ul>";}).join("")+"</div></div></section>";
-  h+='<section class="end"><div class="moon"></div>'+WAVE+'<div class="in"><h2>'+t("endTitle")+"</h2><p>"+t("endLead")+'</p><div>'+(chap("01")?'<a class="btn" href="#/c/01">'+esc(t("read")(chap("01").title))+"</a>":"")+'<a class="btn white" href="#/rules">'+t("chapters")+"</a></div></div></section>";
+/* 1文字ずつ動かす文字。読み上げには元の文をそのまま渡す */
+function chars(s,cls){var n=0;return '<span class="sr-only">'+esc(s)+'</span><span aria-hidden="true" class="'+cls+'">'+s.split("\n").map(function(l){return l.split(/(?<=[、。])|( )/).filter(Boolean).map(function(w){return w===" "?" ":'<span class="wd">'+Array.from(w).map(function(c){return '<i style="--i:'+(n++)+'">'+esc(c)+"</i>";}).join("")+"</span>";}).join("");}).join("<br>")+"</span>";}
+/* 章の英語名(大きな欧文に使う)。英語名が無い章は日本語のまま */
+function enNames(){var m={};if(lang==="en")V.chapters.forEach(function(c){m[c.id]=c.title;});else RMStore.view("en",PREVIEW).chapters.forEach(function(c){m[c.id]=c.title;});RMStore.view(lang,PREVIEW);return m;}
+function sticker(href,text,cls){return '<a class="stk '+(cls||"")+'" href="'+esc(href)+'"><span>'+esc(text)+'</span><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18"/><path d="M13 20h14M21 14l6 6-6 6"/></svg></a>';}
+function home(){var s=V.site,up=twUpcoming()[0],n=V.news[0],K=lang==="ja"?RMStore.KINDS:RMStore.KINDS_EN,EN=enNames(),C=V.chapters;
+  var must=hasChap(s.mustHref)?sticker(s.mustHref,s.mustText,"pink"):"";
+  function big(w,k){return Array.from(w).map(function(c,i){return '<i style="--i:'+(k+i)+'">'+c+"</i>";}).join("");}
+  var h='<section class="hero"><p class="big" aria-hidden="true" lang="en"><span>'+big("PLAY",0)+"</span><span>"+big("BY",4)+'<em>the</em></span><span>'+big("RULES",9)+'</span></p><div class="alt" aria-hidden="true">'+C.slice(0,3).map(function(c){return '<img src="'+photo(c.id)+'" alt="">';}).join("")+'</div><canvas class="rib" aria-hidden="true"></canvas><p class="vl" aria-hidden="true">'+t("sideL")+'</p><p class="vl r" aria-hidden="true">'+t("sideR")(C.length,total())+"</p>"+must+"</section>";
+  h+='<section class="concept"><div class="in"><h1>'+chars(s.h1,"wr")+'</h1><p class="lead">'+chars(s.lead,"wr")+'</p><ul class="say">'+
+    '<li>'+t("say")[0]+'<a class="blue" href="#/rules">'+t("sayCnt")(C.length,total())+"</a>"+t("say")[1]+"</li>"+
+    (n?"<li>"+t("say")[2]+'<a class="pinkt" href="#/updates">'+esc(md(n.date))+"</a>"+t("say")[1]+"</li>":"")+
+    (up&&chap("07")?"<li>"+t("say")[3]+'<a class="grn" href="#/c/07/sec-07-02">'+esc(twWhen(up))+"</a>"+t("say")[1]+"</li>":"")+"</ul></div></section>";
+  var mq="<span>RULES</span> <em>for</em> <b>everyone</b> ";
+  h+='<div class="mq" aria-hidden="true"><p lang="en">'+mq+mq+mq+mq+"</p></div>";
+  h+='<section class="reel" data-dark aria-labelledby="h-cat" style="--n:'+C.length+'"><div class="pin"><div class="rhd"><h2 id="h-cat">'+t("chapters")+'</h2><a href="#/rules">'+t("asList")+'</a></div><canvas aria-hidden="true"></canvas><ol>'+C.map(function(c,i){var e=EN[c.id]||c.title;
+    return '<li><a href="#/c/'+c.id+'"><span class="rbig'+(e.length>22?" s":e.length>12?" m":"")+(/^[\x00-\x7f]+$/.test(e)?"":" j")+'"'+(lang==="ja"?' aria-hidden="true" lang="en"':"")+">"+e.split(" ").map(function(w){return "<span>"+esc(w)+"</span>";}).join(" ")+'</span><img src="'+photo(c.id)+'" alt="" loading="lazy"><span class="rpill"><b>'+esc(lang==="ja"?c.title:ruleCount(c)+" "+t("unit"))+"</b></span><small>"+esc(c.desc||c.subtitle||"")+"</small></a></li>";}).join("")+
+    '</ol><div class="ruler" role="group" aria-label="'+t("pick")+'">'+C.map(function(c,i){return '<button type="button" data-go="'+i+'" aria-label="'+esc(c.title)+'">'+num(i)+"</button>";}).join("")+"</div></div></section>";
+  h+='<section class="ways" aria-labelledby="h-way"><div class="in"><h2 class="ttl" id="h-way">'+t("scenes")+"</h2><p>"+t("scenesLead")+"</p><ul>"+
+    t("scenesList").filter(function(x){return hasChap(x[1]);}).map(function(x){return '<li><a href="'+x[1]+'">'+RMIcons.icon(x[1].slice(4,6))+"<b>"+esc(x[0])+"</b><small>"+esc(linkLabel(x[1]))+"</small></a></li>";}).join("")+"</ul></div></section>";
+  h+='<section class="fresh" aria-labelledby="h-new"><div class="in"><h2 class="ttl" id="h-new">'+t("news")+'</h2><ul>'+
+    V.news.slice(0,4).map(function(x){return '<li><a href="#/updates/'+esc(x.id)+'"><time datetime="'+esc(x.date)+'">'+esc(x.date.slice(5).replace("-","."))+'</time><div><i class="tag">'+esc(K[x.kind]||x.kind)+"</i><b>"+esc(x.title[lang]||x.title.ja)+"</b></div></a></li>";}).join("")+"</ul>"+sticker("#/updates",t("allNews"),"ink")+"</div></section>";
+  h+='<section class="end"><div class="in"><h2>'+esc(t("endTitle"))+"</h2><p>"+t("endLead")+"</p><div>"+(chap("01")?sticker("#/c/01",t("read")(chap("01").title),"ink"):"")+sticker("#/rules",t("chapters"),"white")+"</div></div></section>";
   return h;}
-function rulesPage(){return head(t("chapters"),t("rulesLead")(V.chapters.length,total()),[[t("home"),"#/"],[t("chapters")]])+'<div class="in clist">'+V.chapters.map(function(c){
-  return '<section><h2><a href="#/c/'+c.id+'">'+esc(c.title)+"</a></h2><p>"+esc(c.desc||c.subtitle||"")+"</p><ul>"+c.groups.map(function(g){return '<li><a href="#/c/'+c.id+"/"+esc(g.sectionKey)+'">'+esc(g.title)+"</a></li>";}).join("")+"</ul></section>";}).join("")+"</div>";}
 
+/* ---------- トップの動き ---------- */
+var stop=null;
+function clamp(x,a,b){return Math.max(a,Math.min(b,x));}
+function motion(){if(stop){stop();stop=null;}
+  var hero=main.querySelector(".hero");if(!hero)return;
+  var reel=main.querySelector(".reel"),lis=reel.querySelectorAll("li"),btns=reel.querySelectorAll("[data-go]"),N=V.chapters.length,urls=V.chapters.map(function(c){return photo(c.id);});
+  var hc=hero.querySelector("canvas"),rc=reel.querySelector("canvas"),wr=main.querySelectorAll(".wr"),mq=main.querySelector(".mq p"),letters=hero.querySelectorAll(".big i"),raf=0,alive=true,now=-1,spin=.35,last=0,px=-1e4,py=0;
+  function flat(){reel.classList.add("flat");}
+  var A=window.RMRibbon&&RMRibbon(hc,urls,check),B=CALM?null:window.RMRibbon&&RMRibbon(rc,urls,check);
+  function check(n){if(n===-1){hero.classList.add("nogl");flat();hc.style.display=rc.style.display="none";}else if(CALM)drawHero(0);}
+  if(!A)hero.classList.add("nogl");if(!B)flat();
+  function drawHero(dt){if(!A)return;var w=hc.clientWidth,H=hero.clientHeight,over=hc.clientHeight-H,small=w<700,h=small?Math.min(w*.56,H*.33):Math.min(w*.225,H*.42),gap=small?10:18,sum=0,seq=[],i;
+    var turns=Math.max(1,Math.ceil(9/N));for(i=0;i<N*turns;i++){seq.push(i%N);sum+=h*A.ratio(i%N)+gap;}
+    var R=sum/(Math.PI*2),y=window.scrollY/H;spin+=dt*.00005;var a=-spin-y*.9,list=[];
+    seq.forEach(function(k){var ww=h*A.ratio(k)+gap;list.push({n:k,a:a+ww/2/R,h:h});a+=ww/R;});
+    A.draw(list,{x:0,y:over/2-H*(small?.15:.345)+y*H*.1,R:R,pitch:.13,roll:(small?.2:.19)-y*.35,D:w*1.5,fade:1});}
+  function drawReel(p){if(!B)return;var w=rc.clientWidth,H=rc.clientHeight,small=w<700,h=small?Math.min(w*.5,H*.32):Math.min(w*.25,H*.46),R=w*(small?1.1:.82),st=(h*16/9*(small?1.12:1.16))/R,list=[],i;
+    for(i=Math.max(0,Math.floor(p-2));i<=Math.min(N-1,Math.ceil(p+2));i++)if(Math.abs(i-p)*st<1.5)list.push({n:i,a:(i-p)*st,h:h});
+    B.draw(list,{y:-H*(small?0:.03),R:R,D:w*1.3,fade:.6});}
+  function tick(ts){raf=0;if(!alive)return;var dt=last?Math.min(ts-last,50):16;last=ts;var vh=window.innerHeight,r=hero.getBoundingClientRect(),run=false;
+    if(r.bottom>-vh*.3&&!CALM){drawHero(dt);run=true;
+      if(px>-1e3)letters.forEach(function(e){var q=e.getBoundingClientRect(),d=Math.hypot(q.left+q.width/2-px,q.top+q.height/2-py);e.style.fontVariationSettings='"wght" '+Math.round(900-650*Math.exp(-d*d/26000));});}
+    wr.forEach(function(e){var q=e.getBoundingClientRect(),is=e._i||(e._i=e.querySelectorAll("i")),k=CALM?1:clamp((vh*.92-q.top)/(vh*.35+q.height),0,1),m=Math.round(k*is.length);if(e._m!==m){e._m=m;is.forEach(function(c,i){c.classList.toggle("on",i<m);});}});
+    if(mq&&!CALM){var qm=mq.parentNode.getBoundingClientRect();if(qm.bottom>0&&qm.top<vh)mq.style.transform="translateX("+(-(vh-qm.top)*.6).toFixed(1)+"px)";}
+    var rr=reel.getBoundingClientRect();
+    if(B&&!reel.classList.contains("flat")&&rr.top<vh&&rr.bottom>0){var len=reel.offsetHeight-vh,q=clamp(-rr.top/len,0,1)*(N-1),b=Math.floor(q),f=q-b;f=clamp((f-.2)/.6,0,1);f=f*f*(3-2*f);drawReel(b+f);show(Math.round(b+f));run=true;}
+    if(run)raf=requestAnimationFrame(tick);else last=0;}
+  function show(i){if(i===now)return;now=i;lis.forEach(function(l,k){l.classList.toggle("on",k===i);});btns.forEach(function(b,k){b.setAttribute("aria-pressed",k===i?"true":"false");});}
+  function kick(){if(!raf&&alive&&!document.hidden)raf=requestAnimationFrame(tick);}
+  function move(e){if(e.pointerType==="mouse"){px=e.clientX;py=e.clientY;}}
+  if(CALM)drawHero(0);if(!reel.classList.contains("flat"))show(0);
+  window.addEventListener("scroll",kick,{passive:true});window.addEventListener("resize",kick);document.addEventListener("visibilitychange",kick);hero.addEventListener("pointermove",move);kick();
+  stop=function(){alive=false;cancelAnimationFrame(raf);window.removeEventListener("scroll",kick);window.removeEventListener("resize",kick);document.removeEventListener("visibilitychange",kick);if(A)A.kill();if(B)B.kill();};
+  stop.go=function(i){var top=reel.getBoundingClientRect().top+window.scrollY,len=reel.offsetHeight-window.innerHeight;window.scrollTo({top:top+len*i/Math.max(1,N-1),behavior:"smooth"});};}
+/* 暗い面の上ではヘッダーのロゴを白くする */
+var lastY=0;
+function headTone(){var sy=window.scrollY,k=document.body.classList;if(Math.abs(sy-lastY)>6){k.toggle("down",sy>lastY&&sy>160&&!k.contains("searching"));lastY=sy;}var y=40,d=false;document.querySelectorAll("[data-dark]").forEach(function(e){var r=e.getBoundingClientRect();if(r.top<=y&&r.bottom>y)d=true;});document.body.classList.toggle("ondark",d);document.body.classList.toggle("moved",window.scrollY>40);}
+window.addEventListener("scroll",headTone,{passive:true});
+function rulesPage(){return head(t("chapters"),t("rulesLead")(V.chapters.length,total()),[[t("home"),"#/"],[t("chapters")]])+'<div class="in clist">'+V.chapters.map(function(c,i){
+  return '<section><h2><a href="#/c/'+c.id+'"><span class="cn" aria-hidden="true">'+num(i)+"</span>"+esc(c.title)+"</a></h2><p>"+esc(c.desc||c.subtitle||"")+"</p><ul>"+c.groups.map(function(g){return '<li><a href="#/c/'+c.id+"/"+esc(g.sectionKey)+'">'+esc(g.title)+"</a></li>";}).join("")+"</ul></section>";}).join("")+"</div>";}
+
+function enOf(id){var e=enNames()[id]||"";return /[\u3040-\u9fff]/.test(e)?"":esc(e);}
 function chapterPage(id){var c=chap(id);if(!c)return notFound();var i=V.chapters.indexOf(c),pv=V.chapters[i-1],nx=V.chapters[i+1];
   var pick='<label class="pick"><span>'+t("pick")+'</span><select id="pick">'+V.chapters.map(function(x){return '<option value="'+x.id+'"'+(x.id===id?" selected":"")+">"+esc(x.title)+"</option>";}).join("")+"</select></label>";
   var toc='<nav class="toc" aria-label="'+t("inThis")+'">'+c.groups.map(function(g){return '<a href="#/c/'+id+"/"+esc(g.sectionKey)+'">'+esc(g.title)+"<span>"+g.rules.length+"</span></a>";}).join("")+"</nav>";
@@ -147,7 +189,7 @@ function chapterPage(id){var c=chap(id);if(!c)return notFound();var i=V.chapters
     if(id==="07"&&g.sectionKey==="sec-07-02"&&V.territory.length)inner=twBlock()+inner;
     return '<section class="grp" id="'+esc(g.sectionKey)+'" aria-labelledby="h-'+esc(g.sectionKey)+'"><h2 id="h-'+esc(g.sectionKey)+'">'+esc(g.title)+"</h2>"+inner+"</section>";}).join("");
   var nav='<nav class="pn" aria-label="'+t("prev")+" / "+t("next")+'">'+(pv?'<a href="#/c/'+pv.id+'"><small>'+t("prev")+"</small>"+esc(pv.title)+"</a>":"<span></span>")+(nx?'<a class="next" href="#/c/'+nx.id+'"><small>'+t("next")+"</small>"+esc(nx.title)+"</a>":"")+"</nav>";
-  return head(esc(c.title),esc(c.desc||"")+t("cnt")(ruleCount(c)),[[t("home"),"#/"],[t("chapters"),"#/rules"],[c.title]],{img:photo(id),sub:esc((c.subtitle||"").replace(/\s*[｜|]\s*/g," ｜ ").trim()),more:pick})+
+  return head(esc(c.title),esc(c.desc||"")+t("cnt")(ruleCount(c)),[[t("home"),"#/"],[t("chapters"),"#/rules"],[c.title]],{img:photo(id),sub:esc((c.subtitle||"").replace(/\s*[｜|]\s*/g," ｜ ").trim()),no:num(i),en:lang==="ja"?enOf(id):"",more:pick})+
     (c.stale||c.jaOnly?'<p class="stale" role="note"><span class="in">'+t(c.jaOnly?"jaOnly":"stale")+"</span></p>"+(lang==="en"&&c.groups.some(function(g){return g.rules.some(function(r){return r.noEn;});})?'<div class="in"><button type="button" class="btn nmt" data-nmt="1">'+t("nmt")+'</button><p class="auto" id="nmt-st" role="status"></p></div>':""):"")+'<div class="in doc">'+toc+'<div class="groups">'+body+nav+"</div></div>";}
 
 function searchPage(q){q=(q||"").trim();var cr=[[t("home"),"#/"],[t("search")]];
@@ -182,20 +224,27 @@ function route(){var h=location.hash||"#/",m,html,target=null,title=t("home"),q=
   else if((m=h.match(/^#\/updates(?:\/([\w-]+))?/))){html=updatesPage(m[1]);title=t("updates");target=m[1]?"u-"+m[1]:null;}
   else if(/^#\/rules/.test(h)){html=rulesPage();title=t("chapters");}
   else html=home();
-  drawNav();main.innerHTML=html;slides();document.querySelectorAll("#gnav a").forEach(function(a){if(a.getAttribute("href")===h.replace(/^(#\/updates).*/,"$1").replace(/^(#\/c\/\d\d).*/,"$1"))a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
-  if(!/^#\/search/.test(h)){menu(false);if(document.activeElement!==qIn)qIn.value="";}
+  document.body.classList.toggle("searching",/^#\/search/.test(h));
+  drawNav();main.innerHTML=html;motion();headTone();document.querySelectorAll("#gnav a").forEach(function(a){if(a.getAttribute("href")===h.replace(/^(#\/updates).*/,"$1").replace(/^(#\/c\/\d\d).*/,"$1"))a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  menu(false);if(!/^#\/search/.test(h)){if(document.activeElement!==qIn)qIn.value="";}
   drawFoot();document.title=(title===t("home")?"":title+" | ")+"RM サーバールール";
   var key=h.replace(/\/(sec-[\w-]+|RM-[\w-]+)$/,"");
   if(target){var el=document.getElementById(target);if(el){el.scrollIntoView({block:"start"});if(/^RM-/.test(target)){el.classList.add("hit-on");}}}
   else if(key!==lastRoute&&!/^#\/search/.test(h))window.scrollTo(0,0);
   if(key!==lastRoute&&!/^#\/search/.test(h))main.focus({preventScroll:true});
   lastRoute=key;}
-function menu(on){document.body.classList.toggle("open",on);$("menu").setAttribute("aria-expanded",on?"true":"false");$("menu").textContent=t(on?"close":"menu");}
+function menu(on){var was=document.body.classList.contains("open");if(on===was)return;document.body.classList.toggle("open",on);$("menu").setAttribute("aria-expanded",on?"true":"false");$("menu-t").textContent=t(on?"close":"menu");
+  $("mpanel").inert=!on;$("page").inert=on;$("mpanel").scrollTop=0;document.documentElement.style.setProperty("--mh",Math.min($("mpanel").scrollHeight,window.innerHeight)+"px");}
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.body.classList.contains("open")){menu(false);$("menu").focus();}});
+$("gnav").parentNode.addEventListener("click",function(e){if(e.target.closest("a"))menu(false);});
+$("sbtn").addEventListener("click",function(){setTimeout(function(){qIn.focus();},60);});
 $("menu").addEventListener("click",function(){menu(!document.body.classList.contains("open"));});
-function drawNav(){$("gnav").innerHTML=t("navs").map(function(x,i){return !hasChap(x[1])?"":'<a'+(i>2?' class="nb"':"")+' href="'+x[1]+'">'+x[0]+"</a>";}).join("");$("offline-bar").textContent=t("offline");$("offline-bar").hidden=!RMStore.isOffline();}
+function drawNav(){$("gnav").innerHTML=t("navs").map(function(x){return !hasChap(x[1])?"":'<a href="'+x[1]+'">'+x[0]+"</a>";}).join("");$("menu-t").textContent=t(document.body.classList.contains("open")?"close":"menu");
+  $("menu-chap").innerHTML=V.chapters.map(function(c,i){return '<a href="#/c/'+c.id+'"><span aria-hidden="true">'+num(i)+"</span>"+esc(c.title)+"</a>";}).join("");$("menu-chap").setAttribute("aria-label",t("chapters"));
+  $("offline-bar").textContent=t("offline");$("offline-bar").hidden=!RMStore.isOffline();}
 function drawFoot(){$("foot-nav").innerHTML=V.chapters.map(function(c){return '<a href="#/c/'+c.id+'">'+esc(c.title)+"</a>";}).join("");$("foot-nav").setAttribute("aria-label",t("chapters"));}
 function setLang(l){lang=RMStore.lang(l);document.documentElement.lang=lang;$("lang").textContent=lang==="ja"?"English":"日本語";$("lang").lang=lang==="ja"?"en":"ja";
-  qIn.placeholder=t("searchShort");$("search-label").textContent=t("search");$("foot-note").textContent=t("foot");$("foot-admin").textContent=t("admin");
+  qIn.placeholder=t("searchShort");$("search-label").textContent=t("search");$("sbtn").setAttribute("aria-label",t("search"));$("foot-note").textContent=t("foot");$("foot-admin").textContent=t("admin");
   $("skip").textContent=lang==="ja"?"本文へ移動":"Skip to content";$("preview-bar").textContent=t("preview");$("zoom-close").textContent=t("zoom");route();}
 $("lang").addEventListener("click",function(){setLang(lang==="ja"?"en":"ja");});
 var qt;qIn.addEventListener("input",function(){clearTimeout(qt);qt=setTimeout(function(){var v=qIn.value.trim(),u="#/search"+(v?"?q="+encodeURIComponent(v):"");
@@ -207,8 +256,7 @@ main.addEventListener("click",function(e){var b=e.target.closest("button");if(!b
       .then(function(){var y=window.scrollY;route();window.scrollTo(0,y);var x=$("nmt-st");if(x){x.textContent="Some rules could not be translated reliably, so they stay in Japanese.";x.previousSibling.hidden=true;}},function(){b.disabled=false;st.textContent="Translation is not available in this browser.";});return;}
   if(b.dataset.copy){var url=location.href.split("#")[0]+"#/r/"+b.dataset.copy;
     (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(function(){toast(t("copied")+": "+b.dataset.copy);},function(){toast(t("copyFail"));});}
-  else if(b.dataset.slide)showSlide(Number(b.dataset.slide),true);
-  else if(b.dataset.play)playSlides(b.dataset.play==="on");
+  else if(b.dataset.go){if(stop)stop.go(Number(b.dataset.go));}
   else if(b.dataset.src){$("zoom-img").src=b.dataset.src;$("zoom-img").alt=b.dataset.cap;$("zoom-cap").textContent=b.dataset.cap;$("zoom").showModal();}
   else if(b.dataset.kind){main.innerHTML=updatesPage(null,b.dataset.kind);var x=main.querySelector('[data-kind="'+b.dataset.kind+'"]');if(x)x.focus();}});
 main.addEventListener("change",function(e){if(e.target.id==="pick")location.hash="#/c/"+e.target.value;});
