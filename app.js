@@ -103,7 +103,7 @@ function crumbs(items){return '<nav class="crumb-bar" aria-label="'+(lang==="ja"
 /* ロゴの波。帯の境目に使う */
 var WAVE='<svg class="wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 62C160 10 320 10 480 62s320 52 480 0 320-52 480 0v58H0z"/></svg>';
 /* 章ごとの写真。images/photos/ の同じ名前のファイルを入れ替えると変わる */
-var PHOTO={"01":"stage","02":"stage","07":"rip","12":"cafe"};
+var PHOTO={"01":"stage","02":"stage","12":"cafe"};
 function photo(id){return "images/photos/"+(PHOTO[id]||"skyline")+".jpg";}
 function total(){return V.chapters.reduce(function(n,c){return n+ruleCount(c);},0);}
 function head(title,lead,items,o){o=o||{};return '<header class="chead'+(o.img?" hasimg":"")+'"><div class="in">'+crumbs(items)+(o.sub?'<p class="csub">'+o.sub+"</p>":"")+"<h1><span>"+title+"</span>"+'</h1><p class="clead"'+(o.live?' role="status"':"")+">"+lead+"</p>"+(o.more||"")+"</div>"+(o.img?'<div class="cimg"><img src="'+o.img+'" alt=""></div>':"")+WAVE+"</header>";}
