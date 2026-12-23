@@ -140,7 +140,7 @@ function renderEditor(){var box=$("groups");box.textContent="";var col=chapterOf
         field=el("div",{},[el("label",{htmlFor:rid+"x",text:"リンクの文"}),ut,el("label",{htmlFor:rid+"u",text:"リンク先(https:// から)"}),uu]);}
       else{var ta=el("textarea",{id:rid,value:r.text,rows:3});ta.setAttribute("aria-label",r.id+" の本文");ta.addEventListener("input",function(){r.text=ta.value;changed();});
         field=el("div",{},[ta,r.images&&r.images.length?el("p",{className:"r-note",text:"図解 "+r.images.length+"枚が付いています(この画面では変えられません)。"}):null,
-          el("p",{className:"r-note",text:"「※」から後ろは、サイトでは補足として次の行に出ます。"})]);}
+          el("p",{className:"r-note",text:"「※」から後ろは、サイトでは補足として次の行に出ます。"}),engBox(r,ta,rid)]);}
       var up=el("button",{className:"btn",type:"button",text:"上へ",disabled:ri===0}),dn=el("button",{className:"btn",type:"button",text:"下へ",disabled:ri===g.rules.length-1}),del=el("button",{className:"btn danger",type:"button",text:"消す"});
       up.addEventListener("click",function(){g.rules.splice(ri-1,0,g.rules.splice(ri,1)[0]);changed(true);});
       dn.addEventListener("click",function(){g.rules.splice(ri+1,0,g.rules.splice(ri,1)[0]);changed(true);});
@@ -149,6 +149,17 @@ function renderEditor(){var box=$("groups");box.textContent="";var col=chapterOf
     var add=el("button",{className:"btn g-add",type:"button",text:"この見出しにルールを1つ足す"});
     add.addEventListener("click",function(){var r={id:newId(),text:"",images:[],_new:true};g.rules.push(r);changed(true);var t=document.getElementById(gid+"r"+(g.rules.length-1));if(t)t.focus();});
     gb.appendChild(add);box.appendChild(gb);});}
+/* ルールの下に出す英語。日本語を直すと訳し直す。手で直した英語は、日本語が変わらない間だけ使う */
+function engBox(r,ta,rid){var how=el("p",{className:"r-note"}),out=el("p",{className:"en-out"}),edit=el("textarea",{id:rid+"e",rows:3,hidden:true}),bt=el("button",{className:"btn",type:"button",text:"英語を直す"}),re=el("button",{className:"btn",type:"button",text:"自動の訳に戻す"}),timer;
+  out.lang=edit.lang="en";edit.setAttribute("aria-label",r.id+" の英語");
+  function show(){var e=r.text.trim()?RMStore.enText(r):{text:"",how:"empty"};
+    how.textContent={official:"英語(運営の訳)",manual:"英語(手で直したもの)",auto:"英語(自動の訳)",empty:"英語: 本文を書くと、ここに自動の訳が出ます。"}[e.how]||"英語: 自動では訳せませんでした。このままだと英語のページにも日本語で出ます。短い文に分けるか、「英語を直す」で書いてください。";
+    how.classList.toggle("en-ng",e.how==="");out.textContent=e.text;out.hidden=!e.text||!edit.hidden;bt.hidden=e.how==="empty"||!edit.hidden;re.hidden=!r.en;return e;}
+  ta.addEventListener("input",function(){if(r.en){delete r.en;}edit.hidden=true;clearTimeout(timer);timer=setTimeout(show,250);});
+  bt.addEventListener("click",function(){edit.value=show().text;edit.hidden=false;show();edit.focus();});
+  edit.addEventListener("input",function(){var v=edit.value.trim();if(v)r.en={ja:r.text,text:v};else delete r.en;show();changed();});
+  re.addEventListener("click",function(){delete r.en;edit.hidden=true;show();changed();});
+  show();return el("div",{className:"en-box"},[how,out,edit,el("div",{className:"en-ops"},[bt,re])]);}
 function cleanCopy(o){var c=clone(o);c.groups.forEach(function(g){g.rules.forEach(function(r){delete r._new;});});return c;}
 function changed(structural){if(structural)renderEditor();histPage[structural?"commit":"record"]();autosave();crumbs();}
 ["c-title","c-sub","c-desc"].forEach(function(id){$(id).addEventListener("input",function(){if(!ed)return;ed[{"c-title":"title","c-sub":"subtitle","c-desc":"desc"}[id]]=$(id).value;changed();});});
@@ -157,7 +168,7 @@ $("c-cat").addEventListener("change",function(){if(!ed)return;ed.cat=$("c-cat").
 histPage=new Hist(function(){return ed;},function(s){ed=s;renderEditor();autosave();crumbs();});
 function pstate(){var c=chapterOf(RMStore.load(),cur);$("pstate").textContent=c.off?"まだサイトに出ていない章です。「公開する」を押すと、サイトに出ます。":c.draft?"下書きがあります(まだ公開していません)。":"いまの内容が公開中です。公開: "+c.at;}
 function openPage(id){if(!guard())return;flushDraft();cur=id;var c=chapterOf(RMStore.load(),id);
-  $("eng-note").textContent=RMStore.CATS[id]?"英語版は自動では変わりません。日本語を公開すると、英語のページに「日本語版が更新されています」と出ます。":"あとから足した章に英語版はありません。英語のページでも日本語で出て、「日本語だけの章です」と英語で案内します。";
+  $("eng-note").textContent="英語版は、日本語を書くと自動で訳します。訳は各ルールの下に出ます。変だと思ったら「英語を直す」で書き換えられます。訳せなかったルールは、英語のページでも日本語のまま出ます。";
   $("p-discard").hidden=!!c.off;$("h-remove").textContent=c.off&&!c.history.length?"この章を消す":"この章をサイトから外す";$("ch-remove").textContent=$("h-remove").textContent;$("ch-remove").hidden=$("h-remove").hidden=$("remove-help").hidden=!!(c.off&&c.history.length);
   $("remove-help").textContent=c.off?"まだ公開していない章なので、書いた内容ごと消えます。元に戻せません。":"公開前の確認画面が開きます。外した章は消えずに残り、あとから元に戻せます。";ed=clone(c.draft||c.pub);$("editor-wrap").hidden=false;
   $("p-note").value="";$("p-type").value="rule";$("p-post").checked=true;renderEditor();buildPick();pstate();buildHistory();histPage.reset();crumbs();$("c-title").focus();}

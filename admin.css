@@ -119,3 +119,5 @@ h1{font-size:2rem;font-weight:700}h2{font-weight:700}
 /* 章の追加・並び順・外した章 */
 .sort-box{margin:1.5rem 0;padding:1.5rem;border:1px solid var(--rule);background:var(--band)}.sort-box h2{margin-top:0}
 .sort-list{list-style:none;margin:0 0 1rem;padding:0}.sort-list li{display:flex;align-items:center;gap:.5rem;padding:.5rem 0;border-bottom:1px solid var(--rule)}.sort-list span{flex:1;min-width:0}.sort-list .btn{padding:0 1rem;background:#fff}
+
+.en-box{margin-top:12px;padding-left:12px;border-left:3px solid #c9ced8}.en-out{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.en-ng{color:#b3261e}.en-ops{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.en-box [hidden]{display:none}

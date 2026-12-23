@@ -53,17 +53,55 @@ var ready=(location.protocol==="file:"?Promise.reject():api("/api/version")).the
 function load(){if(server)return clone(doc);try{var d=JSON.parse(LS.getItem(KEY));if(d&&d.v===1)return d;}catch(e){}var s=seed();try{LS.setItem(KEY,JSON.stringify(s));}catch(e){}return s;}
 function save(d){if(server){doc=clone(d);pending=doc;clearTimeout(timer);timer=setTimeout(flush,400);return;}LS.setItem(KEY,JSON.stringify(d));}
 function isAdmin(){return server?admin:Number(LS.getItem(SES))>Date.now();}
+/* ---------- 英語版 ----------
+   運営が訳した英語(data/seed.js)と日本語が同じ所は、その英語を使う。変わった所と新しい所は translate.js で訳す。
+   管理画面で直した英語(r.en = {ja:元の日本語, text:英語})は、元の日本語が変わらない間だけ使う。 */
+var OFF=null;
+function official(){if(OFF)return OFF;var S=window.RM_SEED,p=[];OFF={r:{},c:{},fig:{},cat:{}};
+  S.ja.chapters.forEach(function(c){var e=S.en.chapters.filter(function(x){return x.id===c.id;})[0];if(!e)return;OFF.c[c.id]={ja:c,en:e};
+    ["title","subtitle","desc"].forEach(function(k){p.push([c[k],e[k]]);});
+    var m={};e.groups.forEach(function(g){g.rules.forEach(function(r){m[r.id]=r;});});
+    c.groups.forEach(function(g){var h=e.groups.filter(function(x){return x.sectionKey===g.sectionKey;})[0];if(h)p.push([g.title,h.title]);
+      g.rules.forEach(function(r){var q=m[r.id];if(!q)return;OFF.r[r.id]={ja:r,en:q};p.push([r.text,q.text]);if(r.fineName)p.push([r.fineName,q.fineName]);if(r.fineCategory)OFF.cat[r.fineCategory]=q.fineCategory;
+        (r.images||[]).forEach(function(im,i){if(q.images&&q.images[i])OFF.fig[im.src]=q.images[i];});});});});
+  (S.ja.territoryEvents||[]).forEach(function(t,i){var u=(S.en.territoryEvents||[])[i];if(u&&u.id===t.id&&u.items.length===t.items.length)t.items.forEach(function(x,k){p.push([x.title,u.items[k].title],[x.body,u.items[k].body]);});});
+  S.news.forEach(function(n){p.push([n.title.ja,n.title.en]);});
+  window.RMTranslate.train(p);return OFF;}
+function enTitle(s){return s?window.RMTranslate.title(s)||s:s;}
+/* ルール1つの英語。{text, how} how: "official" | "manual" | "auto" | "" (訳せなかった) */
+function enText(r){var o=official().r[r.id];if(r.en&&r.en.ja===r.text&&r.en.text)return {text:r.en.text,how:"manual"};if(o&&o.ja.text===r.text)return {text:o.en.text,how:"official"};
+  var m=/^(.+?)\s*[｜|]\s*必要PD\s*(.+?)\s*[／\/]\s*犯罪側\s*(.+?)\s*[／\/]\s*PD対応\s*(.+)$/.exec(r.text);
+  if(m){var n=window.RMTranslate.title(m[1]),f=function(x){return x.replace(/(\d+)人/g,"$1").replace(/なし/,"None").replace(/制限None/,"No limit");};if(n)return {text:n+" ｜ Required PD "+f(m[2])+" ／ Criminal cap "+f(m[3])+" ／ PD cap "+f(m[4]),how:"auto"};}
+  if(r.fineName!=null){var a=window.RMTranslate.title(r.fineName);return a?{text:a+": ¥"+Number(r.amountYen).toLocaleString("en-US"),how:"auto",name:a}:{text:"",how:""};}
+  var t=window.RMTranslate.text(r.text);return t?{text:t,how:"auto"}:{text:"",how:""};}
+function enRule(r){var O=official(),o=O.r[r.id],e=enText(r),q;if(e.how==="official"&&(r.fineName==null||r.amountYen===o.ja.amountYen)&&(r.url||"")===(o.ja.url||""))return clone(o.en);
+  q=clone(r);delete q.en;delete q.bold;delete q.headingLead;
+  if(e.text){q.text=e.text;if(e.how==="auto")q.orig=r.text;}else q.noEn=true;
+  if(r.fineName!=null){q.fineName=e.name||(e.how==="official"?o.en.fineName:window.RMTranslate.title(r.fineName)||r.fineName);q.fineCategory=O.cat[r.fineCategory]||enTitle(r.fineCategory);}
+  if(q.images)q.images=q.images.map(function(im){return O.fig[im.src]?clone(O.fig[im.src]):im;});
+  if(q.reference)q.reference.text=o&&o.ja.reference&&o.ja.reference.text===q.reference.text?o.en.reference.text:enTitle(q.reference.text);
+  return q;}
+function enChapter(src){var O=official().c[src.id],c=clone(src);
+  ["title","subtitle","desc"].forEach(function(k){c[k]=O&&O.ja[k]===src[k]?O.en[k]:enTitle(src[k]);});
+  c.groups=src.groups.map(function(g){var o=O&&O.ja.groups.filter(function(x){return x.sectionKey===g.sectionKey;})[0],h=o&&O.en.groups.filter(function(x){return x.sectionKey===g.sectionKey;})[0],n=h?clone(h):clone(g);
+    n.title=h&&o.title===g.title?h.title:enTitle(g.title);n.rules=g.rules.map(enRule);return n;});
+  c.stale=c.groups.some(function(g){return g.rules.some(function(r){return r.orig||r.noEn;});});return c;}
+function enNews(n){n=clone(n);if(!n.title.en)n.title.en=enTitle(n.title.ja);
+  if(n.summary&&n.summary.ja&&!n.summary.en)n.summary.en=n.summary.ja.split("\n").map(function(l){var m=/^(追加|変更|削除)[:：]\s*(RM-\d\d-\d+)\s*(.*)$/.exec(l),a=/^→\s*(.*)$/.exec(l);
+    function tr(s){return s?window.RMTranslate.text(s)||s:"";}
+    return m?{追加:"Added",変更:"Changed",削除:"Removed"}[m[1]]+": "+m[2]+" "+tr(m[3]):a?"→ "+tr(a[1]):tr(l);}).join("\n");return n;}
+function enSite(s){var o={};Object.keys(SITE_JA).forEach(function(k){o[k]=s[k]===SITE_JA[k]?SITE_EN[k]:k==="mustHref"?s[k]:window.RMTranslate.text(s[k]||"")||s[k];});return o;}
 /* 公開サイトが読むデータ。preview=true かつ管理者のときだけ下書きを使う */
 function view(lang,preview){var d=load(),S=window.RM_SEED,pv=!!(preview&&isAdmin());
-  var en=S.en.chapters.reduce(function(m,c){m[c.id]=c;return m;},{});
   /* まだ公開していない章と、サイトから外した章は出さない。プレビューでは、下書き・外す予定・並び順の案を反映する */
   var shown=d.chapters.filter(function(c){return pv?(c.off?c.off==="new"&&c.draft:!c.removing):!c.off;});
   if(pv&&d.draftOrder)shown.sort(function(a,b){return d.draftOrder.indexOf(a.id)-d.draftOrder.indexOf(b.id);});
   var chapters=shown.map(function(c){var src=(pv&&c.draft)?c.draft:c.pub,o;
-    if(lang==="en"&&en[c.id]){o=clone(en[c.id]);o.stale=!!(c.editedAt||(pv&&c.draft));}else{o=clone(src);o.jaOnly=lang==="en";}
+    o=lang==="en"?enChapter(src):clone(src);
     o.cat=src.cat||CATS[c.id]||"other";    o.color=c.color;o.editedAt=c.editedAt;return o;});
   var news=(pv&&d.draftNews)?d.draftNews:d.news;
-  var site=lang==="en"?SITE_EN:((pv&&d.draftSite)?d.draftSite:d.site);
+  if(lang==="en")news=news.map(enNews);
+  var site=(pv&&d.draftSite)?d.draftSite:d.site;if(lang==="en")site=enSite(site);
   return {chapters:chapters,news:clone(news),site:clone(site),territory:clone((lang==="en"?S.en:S.ja).territoryEvents||[]),preview:pv,lang:lang};}
 /* 公開サイト: ほかの人(Discordからも)が公開したら、開いているページも書き換える(30秒ごとに確認) */
 function watch(cb){if(server){setInterval(function(){if(document.hidden)return;api("/api/version").then(function(j){if(j.version!==version&&!pending&&!timer)pull().then(function(){cb();});}).catch(function(){});},30000);}
@@ -76,7 +114,7 @@ window.RMStore={ready:ready.then(function(){return server;}),load:load,save:save
     LS.removeItem(KEY);load();return Promise.resolve();},
   exportJSON:function(){return JSON.stringify(load(),null,2);},
   importJSON:function(t){var d=JSON.parse(t);if(!d||d.v!==1||!Array.isArray(d.chapters)||!Array.isArray(d.news)||!d.site)throw new Error("形式が違います");if(!d.usedIds)d.usedIds=load().usedIds;save(d);},
-  isAdmin:isAdmin,
+  isAdmin:isAdmin,enText:enText,
   /* ログインは Promise で {ok, error} を返す */
   login:function(pw){if(server)return api("/api/login",{method:"POST",body:{password:pw}}).then(function(j){if(!j.ok)return {ok:false,error:j.error};if(API)token(j.token);admin=true;return pull().then(function(){return {ok:true};});});
     if(pw===DEMO_PASSWORD){LS.setItem(SES,String(Date.now()+2*60*60*1000));return Promise.resolve({ok:true});}return Promise.resolve({ok:false,error:"パスワードが違います。もう一度入れてください。"});},

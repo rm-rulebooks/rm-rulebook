@@ -23,11 +23,11 @@ var T={
   updates:"更新履歴",updatesLead:"ルールとサイトの変更点です。新しいものが上にあります。",all:"すべて",related:"関係する箇所",
   nextTw:"次のシマトリ",twRules:"開催回のルールを見る",twTitle:"開催回ごとのルール",twPast:"終わった回",twNone:"予定されている回はありません。",
   colCrime:"犯罪",colReq:"必要なPD",colCrim:"犯罪側の上限",colPd:"PD対応の上限",colFine:"罪状",colAmt:"罰金額",
-  stale:"",foot:"12月16日に公開された内容(327項目)をもとにした試作サイトです。正式なルールは運営の発表を確認してください。",admin:"管理者ログイン",
+  auto:"",noEn:"",orig:"",foot:"12月16日に公開された内容(327項目)をもとにした試作サイトです。正式なルールは運営の発表を確認してください。",admin:"管理者ログイン",
   preview:"公開前のプレビューです(管理者だけに表示されています)。まだサイトには出ていません。",pick:"章を選ぶ",zoom:"閉じる",
   scenesList:[["初めて参加する前に","#/c/01","サーバールール"],["犯罪に参加する前に","#/c/03","犯罪ルール"],["強盗の人数を確かめる","#/c/06","PD・犯罪者参加人数"],["補填を申請するとき","#/c/05","補填・その他"],["罰金額を調べる","#/c/09/sec-09-06","PDルール"],["仕事を選ぶ・就職する","#/c/02","職業・市民区分"]],
   wd:["日","月","火","水","木","金","土"]},
- en:{groups:[["all","For everyone"],["crime","Crime and gangs"],["job","Rules by job"],["other","Other rules"]],jaOnly:"This chapter is only available in Japanese.",offline:"Could not load the latest version. Showing an earlier copy.",
+ en:{groups:[["all","For everyone"],["crime","Crime and gangs"],["job","Rules by job"],["other","Other rules"]],jaOnly:"This chapter was translated automatically. If anything is unclear, the Japanese text decides.",offline:"Could not load the latest version. Showing an earlier copy.",
   chUnit:"chapters",updated:"Last updated",scenesLead:"Pick the situation closest to yours to go to the rules you need.",endTitle:"Start here before you join",endLead:"The Server Rules are the basics that everyone reads.",slide:function(n){return "Show photo "+n;},pause:"Pause the photos",play:"Resume the photos",
   home:"Home",menu:"Menu",close:"Close",searchShort:"Search rules",navs:[["All rules","#/rules"],["Headcounts","#/c/06"],["Compensation","#/c/05"],["New here","#/c/01"],["Updates","#/updates"]],
   latest:"Latest update",readLatest:"Read the update",firstNote:"Everyone reads this before joining",read:function(x){return "Read "+x;},cnt:function(n){return " ("+n+" rules)";},unit:"rules",rulesLead:function(c,n){return c+" chapters, "+n+" rules.";},
@@ -39,7 +39,7 @@ var T={
   updates:"Updates",updatesLead:"Changes to the rules and this site, newest first.",all:"All",related:"Related sections",
   nextTw:"Next Territory War",twRules:"See session rules",twTitle:"Rules for each session",twPast:"Past sessions",twNone:"No sessions scheduled.",
   colCrime:"Crime",colReq:"PD required",colCrim:"Criminal cap",colPd:"PD cap",colFine:"Offense",colAmt:"Fine",
-  stale:"The Japanese version of this chapter has been updated. This English text may be out of date.",
+  stale:"Some rules in this chapter were translated automatically. If anything is unclear, the Japanese text decides.",auto:"Automatic translation. Japanese original:",noEn:"No English version yet. Please ask staff if you need help with this rule.",
   foot:"Prototype based on the rules published on Dec 16 (327 rules). Check official announcements for the final rules.",admin:"Admin login",
   preview:"Preview for admins only. Not published yet.",pick:"Choose a chapter",zoom:"Close",
   scenesList:[["Before you first join","#/c/01","Server Rules"],["Before taking part in a crime","#/c/03","Crime Rules"],["Check robbery headcounts","#/c/06","PD & Criminal Participant Limits"],["Applying for compensation","#/c/05","Compensation & Other"],["Look up fines","#/c/09/sec-09-06","PD Rules"],["Choosing a job","#/c/02","Jobs & Citizen Status"]],
@@ -62,6 +62,8 @@ function ruleText(r,q){var s=r.text,bold=(r.bold||[]).filter(function(b){return 
   function fmt(x){var h=hl(x,q);bold.forEach(function(b){var eb=esc(b);if(h.indexOf(eb)>-1)h=h.replace(eb,"<strong>"+eb+"</strong>");});return lang==="ja"?h.replace(/禁止|BAN/g,'<b class="ng">$&</b>'):h;}
   var out='<p class="rt">'+fmt(mainTxt)+"</p>";
   if(notes.length)out+=notes.map(function(n){return '<p class="note">'+fmt(n)+"</p>";}).join("");
+  if(r.noEn)out='<div lang="ja">'+out+'</div><p class="auto">'+t("noEn")+"</p>";
+  else if(r.orig)out+='<p class="auto">'+t("auto")+' <span lang="ja">'+esc(r.orig)+"</span></p>";
   return out;}
 /* 図解の縦横(読み込む前に場所を空けておき、見出しへ飛んだときの位置ずれを防ぐ) */
 var FIG={"01":[1672,941],"02":[1600,900],"03":[1168,830],"04":[1724,1040],"05":[1726,1029],"06":[1448,1086],"07":[1600,710],"08":[1600,716],"09":[1600,716],"10":[1600,716]};
@@ -104,7 +106,7 @@ function crumbs(items){return '<nav class="crumb-bar" aria-label="'+(lang==="ja"
 var WAVE='<svg class="wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 62C160 10 320 10 480 62s320 52 480 0 320-52 480 0v58H0z"/></svg>';
 /* 章ごとの写真。images/photos/ の同じ名前のファイルを入れ替えると変わる */
 var PHOTO={"01":"stage","02":"stage","12":"cafe"};
-function photo(id){return "images/photos/"+(PHOTO[id]||"skyline")+".jpg";}
+function photo(id){return "images/photos/"+(PHOTO[id]||"sunset")+".jpg";}
 function total(){return V.chapters.reduce(function(n,c){return n+ruleCount(c);},0);}
 function head(title,lead,items,o){o=o||{};return '<header class="chead'+(o.img?" hasimg":"")+'"><div class="in">'+crumbs(items)+(o.sub?'<p class="csub">'+o.sub+"</p>":"")+"<h1><span>"+title+"</span>"+'</h1><p class="clead"'+(o.live?' role="status"':"")+">"+lead+"</p>"+(o.more||"")+"</div>"+(o.img?'<div class="cimg"><img src="'+o.img+'" alt=""></div>':"")+WAVE+"</header>";}
 /* 冒頭で切り替わる写真 */
@@ -131,7 +133,7 @@ function home(){var s=V.site,up=twUpcoming()[0],n=V.news[0],K=lang==="ja"?RMStor
   h+='<section class="in fresh" aria-labelledby="h-new"><div><h2 class="ttl" id="h-new"><span class="mk">'+t("news")+'</span></h2><a class="btn line" href="#/updates">'+t("allNews")+"</a></div><ul>"+
     V.news.slice(0,4).map(function(x){return '<li><a class="arr" href="#/updates/'+esc(x.id)+'"><time datetime="'+esc(x.date)+'">'+esc(x.date.replace(/-/g,"."))+'</time><i class="tag">'+esc(K[x.kind]||x.kind)+"</i><b>"+esc(x.title[lang]||x.title.ja)+"</b></a></li>";}).join("")+"</ul></section>";
   h+='<section class="book" aria-labelledby="h-cat">'+WAVE+'<div class="moon"></div><div class="in"><h2 class="ttl" id="h-cat"><span class="mk">'+t("chapters")+'</span></h2><div class="panel">'+chapterGroups().map(function(g,i){
-    return '<h3 id="g-'+i+'">'+esc(g[0])+'</h3><ul aria-labelledby="g-'+i+'">'+g[1].map(function(c,k){return '<li><a class="arr" href="#/c/'+c.id+'">'+((PHOTO[c.id]&&c.id!=="02")||(!i&&!k)?'<img src="'+photo(c.id)+'" alt="">':'<span class="pic">'+RMIcons.icon(c.id)+"</span>")+
+    return '<h3 id="g-'+i+'">'+esc(g[0])+'</h3><ul aria-labelledby="g-'+i+'">'+g[1].map(function(c,k){return '<li><a class="arr" href="#/c/'+c.id+'">'+(!i&&!k?'<img src="'+photo(c.id)+'" alt="">':'<span class="pic">'+RMIcons.icon(c.id)+"</span>")+
       "<div><b>"+esc(c.title)+"</b><small>"+esc(c.desc||c.subtitle||"")+"</small></div></a></li>";}).join("")+"</ul>";}).join("")+"</div></div></section>";
   h+='<section class="end"><div class="moon"></div>'+WAVE+'<div class="in"><h2>'+t("endTitle")+"</h2><p>"+t("endLead")+'</p><div>'+(chap("01")?'<a class="btn" href="#/c/01">'+esc(t("read")(chap("01").title))+"</a>":"")+'<a class="btn white" href="#/rules">'+t("chapters")+"</a></div></div></section>";
   return h;}
